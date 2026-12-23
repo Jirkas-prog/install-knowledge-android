@@ -6,7 +6,7 @@ $android = Split-Path $PSScriptRoot -Parent
 $out = Join-Path $android 'build\source-tests'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $cp = "$android\lib\*;$PSScriptRoot\json-20250517.jar;$out"
-& "$JavaHome\bin\javac.exe" -encoding UTF-8 -cp $cp -d $out "$android\src\cz\jirkas\installknowledge\FeedSource.java" "$android\src\cz\jirkas\installknowledge\Feed.java" "$PSScriptRoot\FeedSourceTest.java"
+& "$JavaHome\bin\javac.exe" -encoding UTF-8 -cp $cp -d $out "$android\src\cz\jirkas\installknowledge\FeedSource.java" "$android\src\cz\jirkas\installknowledge\Feed.java" "$android\src\cz\jirkas\installknowledge\ScramClient.java" "$PSScriptRoot\LoginInterop.java" "$PSScriptRoot\LoginTest.java" "$PSScriptRoot\FeedSourceTest.java"
 if ($LASTEXITCODE) { throw 'Test compilation failed' }
 # Self-signed test server identity with deliberately unrelated CN. Never used by the app.
 $key = Join-Path $out ("fixture-" + [Guid]::NewGuid().ToString('N') + '.p12')

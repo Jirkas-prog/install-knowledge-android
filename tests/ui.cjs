@@ -37,14 +37,14 @@ async function main(){
                 server.articles=window.nextFeed;window.nextFeed=null;
                 cfg.updated=Date.now();synced('');return;
               }
-             Object.assign(cfg,{saved:false,custom:false,type:''});synced('AUTH');return;
+             Reader.unpair();synced('AUTH');return;
            }
            if(req.type==='github'&&req.repo==='user/read'){
              Object.assign(cfg,{type:'github',saved:true,updated:Date.now()});synced('');return;
            }
-           if(req.type!=='ha'||req.secret==='denied'){synced('AUTH');return}
-           if(req.secret==='other'){synced('ACCOUNT');return}
-           if(!cfg.paired)Object.assign(cfg,{metrics:true,paired:true,account:'student',analyticsHost:'test.example.org'});
+           if(req.type!=='ha'||(!req.useSession&&req.password!=='  tajné číslo  ')){synced('AUTH');return}
+           if(req.useSession!==true&&cfg.paired){synced('ACCOUNT');return}
+           if(!cfg.paired)Object.assign(cfg,{metrics:true,paired:true,account:req.user,analyticsHost:req.host});
            if(!req.analyticsOnly)Object.assign(cfg,{type:'ha',saved:true,updated:Date.now()});
            synced('');
          },25);
@@ -70,7 +70,7 @@ async function main(){
      await click('answer');
      const buttons=page.locator('#solution button[data-act^="grade:"]');
      await buttons.first().scrollIntoViewIfNeeded();
-     const labels=locale==='cs'?['Neuhodl jsem','Uhodl jsem']:['I got it wrong','I got it right'];
+     const labels=locale==='cs'?['Neuhádl jsem','Uhádl jsem']:['I got it wrong','I got it right'];
      assert.deepEqual(await buttons.allTextContents(),labels);
      const [left,right]=await buttons.evaluateAll(list=>list.map(b=>{
        const r=b.getBoundingClientRect();
@@ -192,7 +192,7 @@ async function main(){
    assert.equal(await page.locator('.entry b').textContent(),feed.articles[0].title);
    await click('open:0');await click('page:settings');await click('lang:en');
    assert.equal(await page.locator('h1').innerText(),'Settings');
-   assert.match(await page.locator('.version').textContent(),/0\.7\.2/);
+   assert.match(await page.locator('.version').textContent(),/0\.9\.0/);
    assert.equal(await pressed('theme:system'),'true');
    assert.equal(await pressed('size:normal'),'true');
    await click('connect');
@@ -247,20 +247,38 @@ async function main(){
      assert.equal(await page.locator('#q').inputValue(),'');
      assert.deepEqual(await page.evaluate(()=>[pulls,events.length]),[0,0]);
    }
-   const haFields=async secret=>{
+   const name='Čtenář, A=B <qa>';
+   const haFields=async (password='  tajné číslo  ')=>{
      await page.locator('input[name=host]').fill('https://test.example.org');
-     await page.locator('input[name=secret]').fill(secret);
+     await page.locator('input[name=user]').fill('  '+name+'  ');
+     await page.locator('input[name=password]').fill(password);
      await click('saveFeed');
    };
    await click('page:settings');await click('connect');
+   assert.equal(await page.locator('input[name=host]').inputValue(),'https://homeassistant.local:8765');
+   assert.deepEqual(await page.locator('#config input').evaluateAll(fields=>fields.map(el=>el.name)),['host','user','password']);
+   assert.equal(await page.locator('input[name=password]').getAttribute('type'),'password');
+   assert.doesNotMatch(await page.locator('#sheet').innerText(),/fingerprint|token|pairing|SHA-256/i);
+   const count=await page.evaluate(()=>requests.length);
+   await haFields('too short');
+   assert.equal(await page.evaluate(()=>requests.length),count);
+   assert.match(await page.locator('#failure').textContent(),/12/);
+   await haFields('invalid password');
+   await page.waitForFunction(()=>document.querySelector('#failure').textContent.includes('Sign-in failed'));
+   assert.equal(await page.locator('input[name=password]').inputValue(),'');
+   assert.equal(await page.evaluate(()=>mock.paired),false);
+   await click('type:github');
    await page.locator('input[name=repo]').fill('user/read');await click('saveFeed');
    await page.locator('#main.browse').waitFor();
    await click('page:settings');await click('pair');
    assert.equal(await page.locator('[data-act^="type:"]').count(),0);
    assert.match(await page.locator('.disclosure').textContent(),/stay the same/);
-   await haFields('allowed');
+   await haFields();
    await page.locator('.identity').waitFor();
-   assert.deepEqual(await page.evaluate(()=>[requests.at(-1).analyticsOnly,mock.custom,mock.type,mock.account]),[true,true,'github','student']);
+   assert.equal(await page.locator('.identity b').textContent(),name);
+   assert.equal(await page.locator('.identity qa').count(),0);
+   assert.deepEqual(await page.evaluate(()=>Object.keys(requests.at(-1)).sort()),['analyticsOnly','host','password','type','user']);
+   assert.deepEqual(await page.evaluate(()=>[requests.at(-1).analyticsOnly,mock.custom,mock.type,mock.account]),[true,true,'github',name]);
    assert.deepEqual(await overflows(),[]);
    await click('toggle:metrics');
    const n=await page.evaluate(()=>events.length);
@@ -269,6 +287,24 @@ async function main(){
    await page.waitForFunction(()=>!statsBusy);
    assert.equal(await page.evaluate(()=>pulls),1);
    assert.equal(await page.locator('.tiles').count(),1);
+   assert.equal(await page.locator('#main .row').filter({hasText:'Correct answer rate'}).locator('strong').innerText(),'—');
+   await page.evaluate(()=>{lang='cs';mock.lang='cs';stats()});
+   const ratio=id=>page.locator(id+' .row').filter({hasText:'Podíl správných odpovědí'});
+   assert.equal(await ratio('#main').locator('strong').innerText(),'—');
+   await page.evaluate(()=>{
+     const row={visits:2,visible:1500,active:1000,held:0,ready:0,holds:0,readyTime:0,depth:60,skips:0,sources:0};
+     summaryData.rows={[data[0].id]:{...row,correct:5,attempts:7},[data[1].id]:{...row,correct:2,attempts:3}};
+     onStats('');
+   });
+   assert.equal(await ratio('#main').locator('strong').textContent(),'70 %');
+   assert.equal(await ratio('#main').locator('small').textContent(),'Uhádl 7 · Neuhádl 3');
+   await click('history:0');
+   assert.equal(await ratio('#sheetBody').locator('strong').textContent(),'71 %');
+   assert.equal(await ratio('#sheetBody').locator('small').textContent(),'Uhádl 5 · Neuhádl 2');
+   assert.deepEqual(await overflows(),[]);
+   await page.locator('#sheet [data-act="close"]').first().click();
+   await page.evaluate(()=>{lang='en';mock.lang='en';stats()});
+   assert.equal(await page.locator('#main .row').filter({hasText:'Correct answer rate'}).locator('small').textContent(),'Correct 7 · Incorrect 3');
    assert.doesNotMatch(await page.locator('#main').innerText(),/NaN|undefined/);
    await click('transfer');await page.waitForFunction(()=>!statsBusy);
    assert.equal(await page.evaluate(()=>pulls),2);
@@ -286,10 +322,10 @@ async function main(){
      assert.match(await page.locator('.analytics .error').innerText(),/unreachable/);
      await page.evaluate(()=>mock.analyticsError='');
      await click('connect');await click('type:ha');
-     assert.match(await page.locator('.disclosure').textContent(),/both articles and analytics/);
-     await haFields('other');
-     await page.waitForFunction(()=>document.querySelector('#failure').textContent.includes('disconnect'));
-     await haFields('allowed');await page.locator('#main.browse').waitFor();
+     assert.match(await page.locator('.disclosure').textContent(),/loads articles/);
+     assert.equal(await page.locator('#config input').count(),0);
+     await click('saveFeed');await page.locator('#main.browse').waitFor();
+     assert.deepEqual(await page.evaluate(()=>requests.at(-1)),{type:'ha',useSession:true});
      await click('page:library');await click('filter:personal');
      assert.deepEqual(await page.evaluate(()=>selection().map(a=>a.id)),[feed.articles[0].id,feed.articles[3].id]);
      await click('open:0');await click('why');
@@ -325,15 +361,17 @@ async function main(){
      assert.match(await page.locator('.reason bdi').textContent(),/<img src=/);
      assert.equal(await page.locator('.reason img, .labels test').count(),0);
      await click('close');await click('page:settings');await click('connect');
-     await haFields('denied');
-     await page.waitForFunction(()=>document.querySelector('#failure').textContent.includes('denied'));
-     assert.equal(await page.evaluate(()=>serverFeed()),true);
+     assert.equal(await page.locator('#config input').count(),0,'Address changes require signing out');
+     assert.match(await page.locator('#sheet .hint').textContent(),/Sign out/);
      await click('close');await click('page:feed');await click('detail');
      await page.evaluate(()=>sync('',true));await page.waitForFunction(()=>!syncBusy);
-     assert.deepEqual(await page.evaluate(()=>[modal,cfg.custom,data.length]),['',false,feed.articles.length]);
-     await click('page:settings');await click('unpair');await click('confirm');
+     assert.deepEqual(await page.evaluate(()=>[modal,cfg.custom,cfg.paired,data.length]),['',false,false,feed.articles.length]);
+     await click('page:settings');
+     await click('pair');await haFields();await page.locator('.identity').waitFor();
+     await click('unpair');await click('confirm');
      assert.equal(await page.evaluate(()=>mock.paired),false);
-     await click('pair');await haFields('allowed');await page.locator('.identity').waitFor();
+     assert.equal(await page.locator('.identity').count(),0);
+     await click('pair');await haFields();await page.locator('.identity').waitFor();
      assert.equal(await page.evaluate(()=>mock.custom),false);
    }else{
      await click('clearLegacy');await click('confirm');assert.equal(await page.evaluate(()=>mock.legacy),0);

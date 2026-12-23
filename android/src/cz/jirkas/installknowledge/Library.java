@@ -59,7 +59,8 @@ final class Library {
         if(cache!=null){
             out.put("updated", metadata.getLong("updated")).put("type",metadata.getString("type"));
             try {
-                JSONObject cfg=config(); cfg.remove("secret"); out.put("config",cfg);
+                JSONObject cfg=config();
+                if(!isServer()) { cfg.remove("secret"); out.put("config",cfg); }
             } catch (Exception e) { out.put("locked",true); }
         }
         return out;
@@ -67,6 +68,12 @@ final class Library {
     synchronized String read(boolean custom) { return custom && cache!=null ? cache : bundled; }
     synchronized String scope(boolean custom) { return custom && cache!=null ? metadata.optString("scope") : "bundled"; }
     synchronized boolean isServer() { return "ha".equals(metadata.optString("type")); }
+    synchronized boolean matches(JSONObject session) {
+        try {
+            return isServer() && Feed.scope(session).equals(Feed.scope(config()))
+                    && session.getString("account").equals(new JSONObject(cache).getString("account"));
+        } catch(Exception | StackOverflowError e) { return false; }
+    }
     synchronized JSONObject seal(JSONObject cfg) throws Exception {
         Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.ENCRYPT_MODE,key(true));
@@ -84,7 +91,12 @@ final class Library {
                 // A user can replace an unreadable snapshot with a new connection.
             }
         }
-        JSONObject header=seal(cfg)
+        // Keep the sole HA session in the Keystore-sealed analytics preferences.
+        // The article snapshot is only a reference to a server and account.
+        JSONObject source = "ha".equals(cfg.getString("type")) ?
+                new JSONObject().put("type","ha").put("host",cfg.getString("host"))
+                        .put("account",cfg.getString("account")) : cfg;
+        JSONObject header=seal(source)
             .put("scope",key).put("type",cfg.getString("type")).put("updated",System.currentTimeMillis());
         FileOutputStream out=file.startWrite();
         try {

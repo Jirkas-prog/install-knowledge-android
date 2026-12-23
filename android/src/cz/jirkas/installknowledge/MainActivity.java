@@ -34,27 +34,65 @@ public final class MainActivity extends Activity {
     private String analyticsScope() {
         return !scope.equals("bundled") && library.isServer() ? "account" : scope;
     }
-    private void denied() {
-        if(library.isServer()) try {
-            library.forget(); scope="bundled";
+    private void dropServerFeed() throws Exception {
+        if(library.isServer()) {
+            scope="bundled";
             prefs.edit().putBoolean("custom",false).apply();
+            library.forget();
+        }
+    }
+    private void ended(String generation) {
+        try {
+            if(generation.isEmpty() || !analytics.unpair(generation)) return;
+            dropServerFeed();
+            timer.removeCallbacks(expire);
+            send("window.sessionEnded && sessionEnded()");
         } catch(Exception e) { notice("storage"); }
+    }
+    private final Runnable expire=()->{
+        String generation=analytics.generation();
+        if(analytics.expired()) ended(generation);
+        else scheduleExpiry();
+    };
+    private void scheduleExpiry() {
+        timer.removeCallbacks(expire);
+        if(analytics.paired()) {
+            long seconds=analytics.expires()-System.currentTimeMillis()/1000L;
+            timer.postDelayed(expire,Math.max(1L,Math.min(seconds,86400L)*1000L));
+        }
+    }
+    private void restoreSession() throws Exception {
+        // Old manually entered keys have no session lifetime or server-authenticated name.
+        if(analytics.expired()) analytics.unpair();
+        if(library.isServer()) {
+            boolean valid=false;
+            try { valid=analytics.paired() && library.matches(analytics.session()); }
+            catch(Exception ignored) {}
+            if(!valid) dropServerFeed();
+        }
+        scheduleExpiry();
+    }
+    private void revoke(JSONObject old) {
+        try { FeedSource.logout(old); }
+        catch(IOException e) { notice("logoutOffline"); }
     }
     private void transfer(String action) {
         if(analytics==null || ("push".equals(action) && !analytics.paired())) return;
-        String selected=analyticsScope();
+        String selected=analyticsScope(), generation=analytics.generation();
         IO.execute(()->{
-            String error=analytics.transfer(action,selected,null);
-            if("AUTH".equals(error)) denied();
+            String error=!generation.equals(analytics.generation()) && !"erase".equals(action)
+                    ? "ACCOUNT" : analytics.transfer(action,selected,null);
+            if("AUTH".equals(error)) ended(generation);
             if("erase".equals(action) && error.isEmpty()) notice("cleared");
             if(!"push".equals(action) || "AUTH".equals(error))
                 send("window.onStats && onStats("+JSONObject.quote(error)+")");
         });
     }
     private SharedPreferences prefs;
-    private volatile String scope;
+    private volatile String scope, exportGeneration="";
     private final String session=UUID.randomUUID().toString();
     private final AtomicBoolean busy=new AtomicBoolean(false);
+    private final AtomicBoolean sendingFeedback=new AtomicBoolean();
     private volatile boolean foreground;
 
     private static String themeValue(String value) {
@@ -124,6 +162,7 @@ public final class MainActivity extends Activity {
             library=new Library(getApplicationContext());
             db=new Ledger(getApplicationContext()); db.prune();
             analytics=new Analytics(library,db,prefs);
+            restoreSession();
             scope=library.scope(prefs.getBoolean("custom",false));
         } catch(Exception e) {
             Toast.makeText(this,"Install Knowledge the APP · Nelze otevřít data / Cannot open data",Toast.LENGTH_LONG).show();
@@ -186,7 +225,9 @@ public final class MainActivity extends Activity {
         super.onPause();
     }
     @Override public void onResume() {
-        super.onResume(); foreground=true; transfer("push");
+        super.onResume(); foreground=true;
+        if(analytics!=null && analytics.expired()) ended(analytics.generation());
+        transfer("push");
         send("window.lifecycle && lifecycle(true)");
     }
     @Override public void onBackPressed() {
@@ -195,6 +236,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onDestroy() {
         timer.removeCallbacks(deliver);
+        timer.removeCallbacks(expire);
         if(web!=null){web.removeJavascriptInterface("Reader");web.destroy();web=null;}
         if(db!=null) IO.execute(()->db.close());
         super.onDestroy();
@@ -203,9 +245,12 @@ public final class MainActivity extends Activity {
         super.onActivityResult(request,result,data);
         if(request==EXPORT && result==RESULT_OK && data!=null && data.getData()!=null) {
             Uri dest=data.getData();
+            String owner=exportGeneration; exportGeneration="";
             IO.execute(()->{
+                if(owner.isEmpty() || !owner.equals(analytics.generation())) { notice("ACCOUNT"); return; }
                 try(OutputStream output=getContentResolver().openOutputStream(dest,"wt")){
                     String error=analytics.transfer("export",analyticsScope(),output);
+                    if("AUTH".equals(error)) ended(owner);
                     notice(error.isEmpty()?"exported":error);
                 } catch(Exception e){ notice("storage"); }
             });
@@ -228,28 +273,53 @@ public final class MainActivity extends Activity {
                     .put("readingMode","scroll".equals(prefs.getString("readingMode","cards"))?"scroll":"cards")
                     .put("size",prefs.getString("size","normal"))
                     .put("auto",prefs.getBoolean("auto",true))
-                    .put("last",prefs.getString("last."+scope,"")).put("foreground",foreground).toString();
+                    .put("last",prefs.getString("last."+analytics.localScope(scope),"")).put("foreground",foreground).toString();
             } catch(Exception e) {return "{}";}
         }
         @JavascriptInterface public String feed() { return library.read(!scope.equals("bundled")); }
         @JavascriptInterface public String marks() {
-            try {return db.marks(scope).toString();} catch(Exception e){notice("storage");return "{}";}
+            try {return db.marks(analytics.localScope(scope)).toString();} catch(Exception e){notice("storage");return "{}";}
         }
         @JavascriptInterface public String summary() {
             return analytics.summary(analyticsScope());
+        }
+        @JavascriptInterface public String feedbackDraft() {
+            return analytics.feedbackDraft();
+        }
+        @JavascriptInterface public boolean saveFeedback(String owner,String raw) {
+            return analytics.saveFeedback(owner,raw);
+        }
+        @JavascriptInterface public boolean sendFeedback(String owner,String raw) {
+            JSONObject body=analytics.feedbackRequest(owner,raw);
+            if(body==null || !sendingFeedback.compareAndSet(false,true)) return false;
+            String generation=analytics.generation();
+            IO.execute(()->{
+                String error=analytics.sendFeedback(owner,body);
+                if("AUTH".equals(error)) ended(generation);
+                sendingFeedback.set(false);
+                send("window.onFeedback && window.onFeedback("+JSONObject.quote(body.optString("id"))
+                        +","+JSONObject.quote(error)+")");
+            });
+            return true;
         }
         @JavascriptInterface public void pullStats() { transfer("pull"); }
         @JavascriptInterface public void migrate() { transfer("migrate"); }
         @JavascriptInterface public void clearLegacy() { db.clear(true); }
         @JavascriptInterface public void unpair() {
             if(busy.get()) return;
+            String generation=analytics.generation();
+            JSONObject old=null;
+            try { old=analytics.session(); } catch(Exception ignored) {}
             try {
-                if(library.isServer()){ select(false); library.forget(); }
-                analytics.unpair();
+                if(!analytics.unpair(generation)) return;
+                timer.removeCallbacks(expire);
+                dropServerFeed();
+                JSONObject previous=old;
+                if(previous!=null) IO.execute(()->revoke(previous));
             } catch(Exception e){ notice("storage"); }
         }
         @JavascriptInterface public void mark(String id,String data) {
-            try {db.mark(scope,id,data);} catch(Exception e){notice("storage");}
+            try {db.mark(analytics.localScope(scope),id,data);} catch(Exception e){notice("storage");}
         }
         @JavascriptInterface public void log(String data) {
             try {
@@ -268,7 +338,7 @@ public final class MainActivity extends Activity {
             else if("size".equals(key) && ("normal".equals(value)||"large".equals(value)||"extra".equals(value))) ed.putString(key,value);
             else if("readingMode".equals(key) && ("cards".equals(value)||"scroll".equals(value))) ed.putString(key,value);
             else if("metrics".equals(key) || "auto".equals(key)) ed.putBoolean(key,"1".equals(value));
-            else if("last".equals(key) && value.length()<=96) ed.putString("last."+scope,value);
+            else if("last".equals(key) && value.length()<=96) ed.putString("last."+analytics.localScope(scope),value);
             ed.apply();
             if("theme".equals(key)) runOnUiThread(()->{ if(web!=null) colours(); });
         }
@@ -286,6 +356,7 @@ public final class MainActivity extends Activity {
             else send("window.onStats && onStats("+JSONObject.quote(error)+")");
         }
         @JavascriptInterface public void exportEvents() {
+            exportGeneration=analytics.generation();
             runOnUiThread(()->{
                 Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                     .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,"installknowledge-events.jsonl");
@@ -301,49 +372,66 @@ public final class MainActivity extends Activity {
         }
         @JavascriptInterface public void sync(String raw) {
             if(!busy.compareAndSet(false,true)) return;
+            String generation=analytics.generation();
             IO.execute(()->{
                 String error="CONFIG";
+                JSONObject fresh=null;
+                boolean useSession=false, installed=false;
                 try {
-                    if(raw.length()>16384) throw new IllegalArgumentException();
-                    error=raw.isEmpty()?"LOCKED":"CONFIG";
-                    JSONObject cfg=raw.isEmpty()?library.config():new JSONObject(raw);
+                    if(raw==null || raw.length()>16384) throw new IllegalArgumentException();
+                    boolean refresh=raw.isEmpty();
+                    error=refresh?"LOCKED":"CONFIG";
+                    JSONObject cfg=refresh?library.config():new JSONObject(raw);
                     boolean only=cfg.optBoolean("analyticsOnly");
                     cfg.remove("analyticsOnly");
                     boolean ha="ha".equals(cfg.getString("type"));
-                    if(only && !ha) throw new IllegalArgumentException();
-                    if(ha && analytics.paired() && raw.isEmpty()) analytics.transfer("push",analyticsScope(),null);
-                    error="NETWORK";
-                    String body;
-                    try {body=FeedSource.fetch(cfg);}
-                    catch(IOException e) {
-                        String code=e.getMessage();
-                        if(code!=null && code.matches("CONFIG|AUTH|MISSING|LIMIT|UTF8|TLS|NETWORK|SERVER|SMB|RATE")) error=code;
-                        throw e;
-                    }
-                    error="FORMAT";
-                    JSONObject valid=Feed.check(body);
+                    if(only && (!ha || refresh)) throw new IllegalArgumentException();
                     if(ha) {
-                        String account=valid.getString("account");
-                        if(!account.matches("[a-z0-9][a-z0-9_-]{0,47}")) throw new IllegalArgumentException();
-                        if(raw.isEmpty() && cfg.has("account") && !cfg.getString("account").equals(account)) {
-                            error="AUTH"; throw new IOException(error);
-                        }
-                        cfg.put("account",account);
-                        if(!raw.isEmpty()) {
-                            error="SERVER";
-                            try { analytics.pair(cfg); }
-                            catch(IOException ex) {
-                                String code=ex.getMessage();
-                                if(code!=null && code.matches("CONFIG|AUTH|ACCOUNT|MISSING|LIMIT|UTF8|TLS|NETWORK|SERVER|RATE|storage")) error=code;
-                                throw ex;
-                            }
+                        if(refresh || cfg.has("useSession")) {
+                            if(!generation.equals(analytics.generation()) || generation.isEmpty()) throw new IOException("ACCOUNT");
+                            useSession=true;
+                            JSONObject session=analytics.session();
+                            if(refresh && !library.matches(session)) throw new IOException("AUTH");
+                            cfg=FeedSource.useSession(refresh?null:cfg,session);
+                            if(refresh && "AUTH".equals(analytics.transfer("push",analyticsScope(),null)))
+                                throw new IOException("AUTH");
+                        } else {
+                            if(!generation.isEmpty() || analytics.paired()) throw new IOException("ACCOUNT");
+                            if(cfg.length()!=4 || !(cfg.opt("host") instanceof String)
+                                    || !(cfg.opt("user") instanceof String) || !(cfg.opt("password") instanceof String))
+                                throw new IOException("CONFIG");
+                            fresh=FeedSource.login(cfg.getString("host"),cfg.getString("user"),cfg.getString("password"));
+                            cfg=fresh;
                         }
                     }
+                    JSONObject valid=null;
+                    if(!only) {
+                        error="NETWORK";
+                        String body=FeedSource.fetch(cfg);
+                        error="FORMAT";
+                        valid=Feed.check(body);
+                        if(ha && !cfg.getString("account").equals(valid.opt("account"))) throw new IOException("AUTH");
+                    }
+                    if(fresh!=null) {
+                        error="storage";
+                        analytics.pair(fresh);
+                        installed=true;
+                        scheduleExpiry();
+                    }
+                    if(useSession && !generation.equals(analytics.generation())) throw new IOException("ACCOUNT");
                     error="storage";
                     if(!only) library.save(cfg,valid.toString());
                     error="";
+                } catch(IOException e) {
+                    String code=e.getMessage();
+                    if(code!=null && code.matches("CONFIG|AUTH|ACCOUNT|MISSING|LIMIT|UTF8|TLS|NETWORK|SERVER|SMB|RATE|storage"))
+                        error=code;
                 } catch(Exception | StackOverflowError | LinkageError ignored) {}
-                if(raw.isEmpty() && "AUTH".equals(error)) denied();
+                if(!error.isEmpty() && fresh!=null) {
+                    if(installed) try { analytics.unpair(); } catch(Exception ignored) { notice("storage"); }
+                    revoke(fresh);
+                }
+                if(useSession && "AUTH".equals(error)) ended(generation);
                 busy.set(false);
                 send("window.synced && synced("+JSONObject.quote(error)+")");
             });

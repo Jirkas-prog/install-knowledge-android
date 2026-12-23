@@ -25,12 +25,28 @@ final class Analytics {
     }
     private String identity() { return prefs.getString("pair",""); }
     boolean paired() { return !identity().isEmpty(); }
-    private boolean enabled() { return paired() && prefs.getBoolean("metrics",true); }
+    String generation() { return identity(); }
+    long expires() { return prefs.getLong("expires", 0); }
+    boolean expired() { return paired() && expires() <= System.currentTimeMillis() / 1000L; }
+    String localScope(String source) {
+        // A server feed already carries its own host/account namespace. Other
+        // sources need a separate local reader history for each signed-in user.
+        String owner = prefs.getString("readerScope", "");
+        return owner.isEmpty() || source.equals(owner) ? source : source + "." + owner;
+    }
+    JSONObject session() throws Exception {
+        synchronized(LOCK) {
+            if (expired()) throw new IOException("AUTH");
+            return credentials(identity());
+        }
+    }
+    private boolean enabled() { return paired() && !expired() && prefs.getBoolean("metrics",true); }
     private void check(String pair) throws IOException {
         if(pair.isEmpty() || !pair.equals(identity())) throw new IOException("ACCOUNT");
     }
     private JSONObject credentials(String pair) throws Exception {
         check(pair);
+        if (expired()) throw new IOException("AUTH");
         return library.open(new JSONObject(pair));
     }
     private static JSONObject request(JSONObject c,String method,String path,JSONObject body) throws Exception {
@@ -40,43 +56,131 @@ final class Analytics {
         if(!reply.optBoolean("ok")) throw new IOException("SERVER");
     }
     void pair(JSONObject cfg) throws Exception {
-        String before=identity();
+        if(paired()) throw new IOException("ACCOUNT");
         String host=FeedSource.haUrl(cfg.getString("host")).toString().replace("/v1/feed","");
-        String account=cfg.getString("account");
-        if(!before.isEmpty() && (!prefs.getString("account","").equals(account)
-                || !prefs.getString("analyticsHost","").equalsIgnoreCase(host))) throw new IOException("ACCOUNT");
-        JSONObject c=new JSONObject(cfg.toString());
-        String client=before.isEmpty() ? (UUID.randomUUID().toString()+UUID.randomUUID()).replace("-","")
-            : credentials(before).getString("client");
-        c.put("client",client);
+        JSONObject c=new JSONObject().put("type","ha").put("host",host)
+                .put("account",cfg.getString("account")).put("name",cfg.getString("name"))
+                .put("expires",cfg.getLong("expires")).put("pin",cfg.getString("pin"))
+                .put("secret",cfg.getString("secret"))
+                .put("client",(UUID.randomUUID().toString()+UUID.randomUUID()).replace("-",""));
         confirm(request(c,"POST","/v1/events",new JSONObject().put("events",new JSONArray())));
         String sealed=library.seal(c).toString();
         synchronized(LOCK) {
-            if(!before.equals(identity())) throw new IOException("ACCOUNT");
-            if(before.isEmpty()) db.clear(false);
-            if(!prefs.edit().putString("pair",sealed).putString("account",account)
-                    .putString("analyticsHost",host).commit()) throw new IOException("storage");
-            error="";
+            if(paired()) throw new IOException("ACCOUNT");
+            db.clear(false);
+            if(!prefs.edit().remove("feedbackDraft").remove("feedbackOwner").remove("lastSent")
+                    .putString("pair",sealed).putString("account",c.getString("account"))
+                    .putString("readerScope",Feed.scope(c)).putString("displayName",c.getString("name"))
+                    .putLong("expires",c.getLong("expires")).putString("analyticsHost",host).commit())
+                throw new IOException("storage");
+            cachedPair=""; cached=EMPTY; error="";
         }
     }
-    void unpair() throws IOException {
+    void unpair() throws IOException { unpair(identity()); }
+    boolean unpair(String expected) throws IOException {
         synchronized(LOCK) {
+            if (!expected.equals(identity())) return false;
             db.clear(false);
             if(!prefs.edit().remove("pair").remove("account").remove("analyticsHost")
-                    .remove("lastSent").commit()) throw new IOException("storage");
+                    .remove("expires").remove("displayName").remove("readerScope")
+                    .remove("lastSent").remove("feedbackDraft").remove("feedbackOwner")
+                    .commit()) throw new IOException("storage");
             cachedPair=""; cached=EMPTY; error="";
+            return true;
         }
     }
     JSONObject status(JSONObject status) throws JSONException {
         synchronized(LOCK) {
             return status.put("paired",paired()).put("metrics",enabled())
-                .put("account",prefs.getString("account","")).put("analyticsHost",prefs.getString("analyticsHost",""))
+                .put("account",prefs.getString("displayName","")).put("analyticsHost",prefs.getString("analyticsHost",""))
                 .put("lastSent",prefs.getLong("lastSent",0)).put("analyticsError",error)
                 .put("legacy",db.count(true)).put("pending",db.count(false));
         }
     }
     String summary(String scope) {
         synchronized(LOCK) { return cachedScope.equals(scope) && cachedPair.equals(identity()) ? cached : EMPTY; }
+    }
+    // Opaque pairing generation for the WebView, independent of the selected feed
+    // and of analytics consent. Never expose a credential or the installation key.
+    private boolean ownsFeedback(String owner) {
+        return paired() && owner!=null && !owner.isEmpty() && owner.equals(prefs.getString("feedbackOwner",""));
+    }
+    private JSONObject savedFeedback(String owner) throws Exception {
+        String sealed=prefs.getString("feedbackDraft","");
+        if(sealed.isEmpty()) return null;
+        JSONObject data=library.open(new JSONObject(sealed));
+        if(!owner.equals(data.opt("owner"))) return null;
+        JSONObject body=data.getJSONObject("draft");
+        FeedSource.validateFeedback(body,true);
+        return body;
+    }
+    String feedbackDraft() {
+        synchronized(LOCK) {
+            try {
+                String owner="";
+                JSONObject draft=null;
+                if(paired()) {
+                    owner=prefs.getString("feedbackOwner","");
+                    if(owner.isEmpty()) { // Also covers pairings created before feedback was added.
+                        owner=UUID.randomUUID().toString();
+                        if(!prefs.edit().putString("feedbackOwner",owner).commit()) throw new IOException("storage");
+                    }
+                    draft=savedFeedback(owner);
+                }
+                return new JSONObject().put("owner",owner).put("draft",draft==null ? JSONObject.NULL : draft).toString();
+            } catch(Exception | StackOverflowError e) { return "{\"owner\":\"\",\"draft\":null}"; }
+        }
+    }
+    private static JSONObject parseFeedback(String raw,boolean draft) throws Exception {
+        if(raw==null || raw.length()>24576 || raw.indexOf('\0')>=0) throw new IOException("CONFIG");
+        JSONTokener tok=new JSONTokener(raw);
+        JSONObject body=new JSONObject(tok);
+        if(tok.nextClean()!=0) throw new IOException("CONFIG");
+        FeedSource.validateFeedback(body,draft);
+        return body;
+    }
+    boolean saveFeedback(String owner,String raw) {
+        synchronized(LOCK) {
+            if(!ownsFeedback(owner)) return false;
+            try {
+                if("".equals(raw)) return prefs.edit().remove("feedbackDraft").commit();
+                JSONObject data=new JSONObject().put("owner",owner).put("draft",parseFeedback(raw,true));
+                return prefs.edit().putString("feedbackDraft",library.seal(data).toString()).commit();
+            } catch(Exception | StackOverflowError e) { return false; }
+        }
+    }
+    JSONObject feedbackRequest(String owner,String raw) {
+        synchronized(LOCK) {
+            if(!ownsFeedback(owner)) return null;
+            try { return parseFeedback(raw,false); }
+            catch(Exception | StackOverflowError e) { return null; }
+        }
+    }
+    String sendFeedback(String owner,JSONObject body) {
+        try {
+            JSONObject c;
+            synchronized(LOCK) {
+                // Recheck after waiting for the I/O executor. A different pairing
+                // must never supply credentials for an old editor.
+                if(!ownsFeedback(owner)) return "ACCOUNT";
+                c=credentials(identity());
+            }
+            JSONObject reply=request(c,"POST","/v1/feedback",body);
+            synchronized(LOCK) {
+                if(!ownsFeedback(owner)) return "ACCOUNT";
+                if(!Boolean.TRUE.equals(reply.opt("ok")) || !body.getString("id").equals(reply.opt("id"))) return "SERVER";
+                // The WebView might already have closed or saved a newer revision.
+                JSONObject saved=savedFeedback(owner);
+                if(saved!=null && saved.toString().equals(body.toString())
+                        && !prefs.edit().remove("feedbackDraft").commit()) return "storage";
+            }
+            return "";
+        } catch(Exception | StackOverflowError e) {
+            synchronized(LOCK) { if(!ownsFeedback(owner)) return "ACCOUNT"; }
+            String code=e.getMessage();
+            return code!=null && code.matches("AUTH|ACCOUNT|NETWORK|CONFIG|TLS|SERVER|RATE|LIMIT|MISSING|CONFLICT")
+                    ? code : "storage";
+        }
     }
     boolean record(String scope,String session,String data) throws Exception {
         synchronized(LOCK) {
@@ -130,6 +234,7 @@ final class Analytics {
         }
         String failure="";
         try {
+            if(expired()) throw new IOException("AUTH");
             if(action.equals("push") && db.count(false)==0) return "";
             JSONObject c=credentials(pair);
             if(erase) {

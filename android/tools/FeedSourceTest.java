@@ -97,7 +97,7 @@ public final class FeedSourceTest {
         fails("LIMIT", () -> FeedSource.read(new ByteArrayInputStream(new byte[FeedSource.MAX_BYTES + 1])));
         check(FeedSource.read(new ByteArrayInputStream(new byte[FeedSource.MAX_BYTES])).length() == FeedSource.MAX_BYTES);
         testTls(args[0]);
-        System.out.println("OK: config, GitHub URLs, SMB options, UTF-8/limits, HTTPS auth, certificate, errors, redirects and analytics");
+        System.out.println("OK: config, GitHub URLs, SMB options, UTF-8/limits, HTTPS auth, certificate, errors, redirects, analytics and feedback");
     }
 
     private static void testTls(String keystore) throws Exception {
@@ -132,7 +132,7 @@ public final class FeedSourceTest {
         AtomicInteger analyticsHits = new AtomicInteger();
         AtomicReference<String> received = new AtomicReference<>();
         AtomicReference<String> response = new AtomicReference<>("{\"ok\":true}");
-        server.createContext("/v1/", exchange -> {
+        com.sun.net.httpserver.HttpHandler authenticated = exchange -> {
             analyticsHits.incrementAndGet();
             String method = exchange.getRequestMethod();
             byte[] request = exchange.getRequestBody().readAllBytes();
@@ -141,6 +141,8 @@ public final class FeedSourceTest {
             int code = status.get();
             if (!("Bearer " + token).equals(exchange.getRequestHeaders().getFirst("Authorization"))
                     || !clientKey.equals(exchange.getRequestHeaders().getFirst("X-Install-Key"))) code = 401;
+            if (exchange.getRequestURI().getPath().equals("/v1/feedback")
+                    && !"reader".equals(exchange.getRequestHeaders().getFirst("X-Knowledge-Account"))) code = 403;
             if (method.equals("POST") && !"application/json; charset=utf-8".equals(media)) code = 415;
             if (code == 307) exchange.getResponseHeaders().set("Location", "/v1/feed");
             exchange.getResponseHeaders().set("Content-Type", "application/json");
@@ -151,7 +153,10 @@ public final class FeedSourceTest {
             } catch (IOException ignored) {
                 // Deliberately rejected large response or non-200 response.
             } finally { exchange.close(); }
-        });
+        };
+        server.createContext("/v1/", authenticated);
+        // JDK HttpServer uses the longest prefix, and /v1/feed also prefixes /v1/feedback.
+        server.createContext("/v1/feedback", authenticated);
         server.start();
         try {
             String origin = "https://127.0.0.1:" + server.getAddress().getPort();
@@ -231,6 +236,66 @@ public final class FeedSourceTest {
             }
             response.set("x".repeat(FeedSource.MAX_BYTES + 1));
             fails("LIMIT", () -> FeedSource.analytics(c, clientKey, "GET", summary, null));
+
+            String path = "/v1/feedback", id = "0123456789abcdef".repeat(2);
+            JSONObject context = new JSONObject().put("client","android").put("page","browse")
+                    .put("view","main").put("source","github").put("section","")
+                    .put("articleId","").put("articleTitle","").put("topic","").put("position",0);
+            JSONObject idea = new JSONObject().put("id",id).put("openedAt",1700000000000L)
+                    .put("text","Námět čtenáře 🔭").put("context",context);
+            response.set(new JSONObject().put("ok",true).put("id",id).toString());
+            int before = analyticsHits.get();
+            fails("CONFIG", () -> FeedSource.analytics(c,clientKey,"POST",path,idea)); // No account.
+            c.put("account","reader");
+            fails("CONFIG", () -> FeedSource.analytics(c,clientKey,"GET",path,null));
+            fails("CONFIG", () -> FeedSource.analytics(c,clientKey,"DELETE",path,null));
+            fails("CONFIG", () -> FeedSource.analytics(c,clientKey,"POST",path+"?x",idea));
+            fails("CONFIG", () -> FeedSource.analytics(c.put("type","github"),clientKey,"POST",path,idea));
+            c.put("type","ha");
+            fails("TLS", () -> FeedSource.analytics(c.put("pin","0".repeat(64)),clientKey,"POST",path,idea));
+            c.put("pin",pin.toString());
+            for (String bad : new String[]{"", "   ", "\u00a0", "🙂".repeat(501), "line\nbreak",
+                    "a\rb", "a\u2028b", "a\u2029b", "a\u0085b", "\ud800", "a\tb"})
+                fails("CONFIG", () -> FeedSource.analytics(c,clientKey,"POST",path,
+                        new JSONObject(idea.toString()).put("text",bad)));
+            for (JSONObject bad : new JSONObject[]{
+                    new JSONObject(idea.toString()).put("author","other"),
+                    new JSONObject(idea.toString()).put("id",id.toUpperCase(java.util.Locale.ROOT)),
+                    new JSONObject(idea.toString()).put("id",id.substring(1)),
+                    new JSONObject(idea.toString()).put("openedAt",1.3),
+                    new JSONObject(idea.toString()).put("openedAt","1700000000000"),
+                    new JSONObject(idea.toString()).put("text",true)})
+                fails("CONFIG", () -> FeedSource.analytics(c,clientKey,"POST",path,bad));
+            for (Object[] bad : new Object[][]{{"token","private"},{"client","web"},{"page","secret"},
+                    {"view","invalid"},{"source","nas"},{"section","s".repeat(129)},{"articleId","x".repeat(97)},
+                    {"articleTitle","t".repeat(201)},{"topic","t".repeat(65)},{"position",1001},
+                    {"position",-1},{"position",true},{"position","2"},{"position",1.1},{"topic",null},
+                    {"articleId","../private"},{"articleTitle","Orphan"},{"topic","RF"},{"position",1}}) {
+                JSONObject copy = new JSONObject(idea.toString());
+                copy.getJSONObject("context").put((String)bad[0],bad[1]);
+                fails("CONFIG", () -> FeedSource.analytics(c,clientKey,"POST",path,copy));
+            }
+            check(analyticsHits.get() == before);
+            FeedSource.validateFeedback(new JSONObject(idea.toString()).put("text",""),true);
+            FeedSource.validateFeedback(new JSONObject(idea.toString()).put("text","🙂".repeat(500)),false);
+            context.put("articleId","rf-01").put("articleTitle","Český titul").put("topic","RF").put("position",1000);
+            for (String source : new String[]{"github","ha","smb","starter"}) {
+                context.put("source",source);
+                check(FeedSource.analytics(c,clientKey,"POST",path,idea).getString("id").equals(id));
+                check(received.get().equals("POST " + path + " " + idea));
+            }
+            for (String view : new String[]{"main","detail","quiz","answer","format","help","topics",
+                    "end","config","confirm","history","why"})
+                FeedSource.validateFeedback(idea.put("context",context.put("view",view)),false);
+            for (String page : new String[]{"browse","feed","library","stats","settings"})
+                FeedSource.validateFeedback(idea.put("context",context.put("page",page)),false);
+            for (Object[] failure : new Object[][]{{400,"CONFIG"},{401,"AUTH"},{403,"ACCOUNT"},{409,"CONFLICT"},
+                    {413,"LIMIT"},{429,"RATE"},{404,"MISSING"},{503,"SERVER"},{307,"SERVER"}}) {
+                status.set((int)failure[0]);
+                fails((String)failure[1], () -> FeedSource.analytics(c,clientKey,"POST",path,idea));
+            }
+            check(hits.get() == feedsBeforeRedirect && analyticsHits.get() == before + 13);
+            LoginTest.run(server,(java.security.cert.X509Certificate)keys.getCertificate("fixture"),origin,pin.toString());
         } finally {
             server.stop(0);
         }
