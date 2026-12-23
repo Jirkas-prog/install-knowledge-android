@@ -5,18 +5,18 @@
       "id": "install-knowledge-android",
       "name": "Install Knowledge the APP",
       "category": "android",
-      "version": "0.7.2",
+      "version": "0.9.0",
       "kind": "apk",
-      "description": "Po odkrytí odpovědi v kvízu vyber Uhodl jsem nebo Neuhodl jsem. Podle výsledku se naplánuje opakování. Připoj vlastní GitHub, NAS nebo Home Assistant. Vyžaduje Android 8 nebo novější.",
+      "description": "Čti karty z GitHubu, NASu nebo Home Assistantu. K doplňku 1.9.0 se přihlásíš jménem a heslem čtenáře. Přes obálku můžeš poslat námět. Pro Android 8 a novější.",
       "repository": "https://github.com/Jirkas-prog/install-knowledge-android",
-      "url": "https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.7.2/Install-Knowledge-the-APP-Android-0.7.2.apk",
-      "sha256": "a0bf511395165b06ce1f9ed6b85f4aa061bf063611233c1e7099b4a205087fe6",
+      "url": "https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.9.0/Install-Knowledge-the-APP-Android-0.9.0.apk",
+      "sha256": "0088b8aa7ebf7cf47ef00c830f3ca6ff27933008265bdd70539556bcf5f71bdd",
       "packageName": "cz.jirkas.installknowledge",
-      "versionCode": 10,
+      "versionCode": 12,
       "iconUrl": "https://raw.githubusercontent.com/Jirkas-prog/install-knowledge-android/main/store/install-knowledge-android/icon.png",
       "screenshotUrl": "https://raw.githubusercontent.com/Jirkas-prog/install-knowledge-android/main/store/install-knowledge-android/preview.jpg",
       "nameEn": "Install Knowledge the APP",
-      "descriptionEn": "Reveal the quiz answer and choose I got it right or I got it wrong to schedule a review. Connect your own GitHub repository, NAS or Home Assistant. Requires Android 8 or later."
+      "descriptionEn": "Read cards from GitHub, a NAS or Home Assistant. Sign in to companion 1.9.0 with a reader name and password. Use the envelope to send a suggestion. Requires Android 8 or later."
     }
   ]
 }
