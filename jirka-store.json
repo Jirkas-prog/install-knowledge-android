@@ -5,18 +5,18 @@
       "id": "install-knowledge-android",
       "name": "Install Knowledge the APP",
       "category": "android",
-      "version": "0.7.0",
+      "version": "0.7.1",
       "kind": "apk",
-      "description": "V záložce Čtení si vyber článek a listuj jen v jeho rubrice. Feed ti nabídne všechny karty. Připoj si vlastní zdroje z GitHubu, NASu nebo Home Assistantu. Vyžaduje Android 8 nebo novější.",
+      "description": "Připoj si z GitHubu Kuriozity, Ze života nebo Vztahy samostatně či společně. Po aktualizaci zdroje zmizí z otevřené rubriky i karty přesunuté jinam. Vyžaduje Android 8 nebo novější.",
       "repository": "https://github.com/Jirkas-prog/install-knowledge-android",
-      "url": "https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.7.0/Install-Knowledge-the-APP-Android-0.7.0.apk",
-      "sha256": "183996f37073bc7a5d48f0a0e6c48c61941ecdd22b54a73a3dc84b8df20171e5",
+      "url": "https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.7.1/Install-Knowledge-the-APP-Android-0.7.1.apk",
+      "sha256": "04aeb745c51ecbf53cb19fd16af174a7ef610b1987094c9586795c21b748b288",
       "packageName": "cz.jirkas.installknowledge",
-      "versionCode": 8,
+      "versionCode": 9,
       "iconUrl": "https://raw.githubusercontent.com/Jirkas-prog/install-knowledge-android/main/store/install-knowledge-android/icon.png",
       "screenshotUrl": "https://raw.githubusercontent.com/Jirkas-prog/install-knowledge-android/main/store/install-knowledge-android/preview.jpg",
       "nameEn": "Install Knowledge the APP",
-      "descriptionEn": "Choose a section in Read and swipe through just its cards. Open Feed to browse the full collection. Connect GitHub, a NAS or Home Assistant. Requires Android 8 or later."
+      "descriptionEn": "Connect Curiosities, Everyday life or Relationships from GitHub individually or together. When the source refreshes, cards that moved elsewhere leave the open section. Requires Android 8 or later."
     }
   ]
 }
