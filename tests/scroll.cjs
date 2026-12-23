@@ -47,7 +47,6 @@ async function test(browser){
   });
   const button=act=>page.locator('[data-act="'+act+'"]');
   const tap=act=>button(act).tap();
-  const selected=async mode=>assert.equal(await button('readingMode:'+mode).getAttribute('aria-pressed'),'true');
   const at=async n=>{
     await page.waitForFunction(n=>pos===n,n);
     if(n===feed.articles.length){
@@ -110,19 +109,26 @@ async function test(browser){
     await release();await at(n);
   }
 
+  const activeTab=async tab=>{
+    const tabs=await page.locator('#nav button').evaluateAll(nodes=>nodes.map(el=>[el.dataset.act,el.textContent,el.getAttribute('aria-current')]));
+    assert.deepEqual(tabs.map(item=>item[0]),['page:home','page:feed','page:library','page:stats','page:settings']);
+    assert.deepEqual(tabs.map(item=>item[1]),['Čtení','Feed','Knihovna','Přehled','Nastavení']);
+    assert.deepEqual(tabs.filter(item=>item[2]==='page').map(item=>item[0]),['page:'+tab]);
+  };
   await page.goto(origin+'/index.html');
-  await at(0);
+  await activeTab('home');
+  await page.locator('.shelfCard').first().waitFor();
+  assert.equal(await page.locator('#cardTitle').count(),0);
+  assert.deepEqual(await visits(),[]);
+  await tap('page:feed');await at(0);await activeTab('feed');
+  assert.equal(await page.locator('html').getAttribute('data-reading-mode'),'scroll');
+  await tap('page:home');await activeTab('home');
+  await page.locator('.shelfCard').first().waitFor();
   assert.deepEqual(await visits(),['qa-0']);
-  assert.equal(await page.evaluate(()=>cfg.readingMode),'cards');
+  await tap('page:feed');await at(0);
+  assert.deepEqual(await visits(),['qa-0']);
+  assert.deepEqual(await page.evaluate(()=>qa.events.filter(e=>e.kind==='menu').map(e=>[e.tag,e.id])),[['feed',''],['home',''],['feed','']]);
   assert.equal(await page.locator('#card').evaluate(el=>el.scrollHeight<=el.clientHeight+2),true);
-  await swipe(1,0,{dx:-175}); // The original horizontal gesture still works.
-  await tap('prev');await at(0);
-  await tap('format');await selected('cards');
-  await tap('readingMode:scroll');await selected('scroll');await tap('close');
-  assert.equal(await page.evaluate(()=>qa.prefs.readingMode),'scroll');
-  await page.reload();await at(0);
-  assert.equal(await page.evaluate(()=>cfg.readingMode),'scroll');
-  await tap('format');await selected('scroll');await tap('close');
 
   const first=await snapshot();
   await drag(-16);await send('touchEnd');await settle();
@@ -172,13 +178,16 @@ async function test(browser){
   assert.equal((await visits()).length,count,'The end screen is not a new visit');
   await swipe(4,275,{region:'#main .empty'});await settle();
   await tap('next');await at(5);await tap('again');await at(0);
-  await tap('page:settings');await selected('scroll');
-  await tap('readingMode:cards');await selected('cards');
-  await tap('readingMode:scroll');await selected('scroll');
-  await tap('readingMode:cards');await tap('page:home');await at(0);
-  await page.reload();await at(0);
-  assert.equal(await page.evaluate(()=>cfg.readingMode),'cards');
-  await swipe(1,0,{dx:-175});await tap('prev');await at(0);
+  await tap('page:settings');await activeTab('settings');
+  assert.equal(await page.locator('[data-act^="readingMode:"]').count(),0);
+  await tap('page:home');await activeTab('home');
+  await tap('page:feed');await activeTab('feed');await at(0);
+  await page.reload();await activeTab('home');
+  assert.deepEqual(await visits(),[]);
+  await tap('page:feed');await at(0);
+  await swipe(1,-310);await settle();await tap('page:home');
+  await tap('page:feed');await activeTab('feed');
+  assert.equal(await page.locator('#cardTitle').innerText(),'Karta 2');
   assert.deepEqual(errors,[]);
   await page.close();
 }
@@ -186,7 +195,7 @@ async function test(browser){
 async function main(){
   const browser=await chromium.launch({headless:true,executablePath:process.env.QA_CHROME,
     args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND']});
-  try{await test(browser);console.log('OK: touch navigation, cancellation, long cards, analytics and reading preferences')}
+  try{await test(browser);console.log('OK: home, full Feed, touch navigation, cancellation, long cards and analytics')}
   finally{await browser.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

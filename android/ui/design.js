@@ -6,6 +6,7 @@ const shapes={
  heart:'<path d="M20.5 5.5a5.3 5.3 0 0 0-7.5 0l-1 1-1-1a5.3 5.3 0 0 0-7.5 7.5l8.5 8 8.5-8a5.3 5.3 0 0 0 0-7.5Z"/>',
  thumb:'<path d="M7.5 10 12 3q.7-1 1.8-.5 2 .8 1.1 4L14.2 9H20a2 2 0 0 1 1.9 2.6L19.6 19a2.8 2.8 0 0 1-2.7 2H10a5 5 0 0 1-2.5-.8ZM2 10h5.5v11H2z"/>',
  home:'<path d="M3 4.5q4-1.6 9 1.6 5-3.2 9-1.6v14Q17 17 12 20q-5-3-9-1.5zM12 6v14"/>',
+ feed:'<path d="M6 2h12M6 22h12"/><rect x="3" y="5.5" width="18" height="13" rx="3"/><path d="m9 13.5 3-3 3 3"/>',
  library:'<path d="M4 4v16M9 4v16M14 5l5 15M3 6h2M8 16h2M14 8l2-.7"/>',
  stats:'<path d="M4 20v-6m8 6V4m8 16V9" stroke-width="2.8"/>',
  settings:'<path d="M3 7h3m5 0h10m-18 10h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>',
@@ -61,6 +62,15 @@ function plate(a){
      if(/\bsum|noise/.test(clues))variant=4;
      tone=variant===4?1:variant===1?2:0;
    }
+ }else if(/^(vztahy|relationships)/.test(topic)){
+   motif='talk';variant=/podekov|gratitude/.test(title)?2:/dveri|rozhovor/.test(title)?1:0;
+   tone=[1,3,0][variant];
+ }else if(/^(ze zivota|everyday life)/.test(topic)){
+   motif='daily';variant=/kalendar|pasmo|calendar/.test(title)?2:/form[ay]|testa|recept/.test(title)?1:0;
+   tone=[0,1,3][variant];
+ }else if(/^(kuriozity|curiosities)/.test(topic)){
+   motif='lens';variant=/vznasi|zvazit|vesmir/.test(title)?2:/chobotnice/.test(title)?1:0;
+   tone=[3,0,2][variant];
  }else if(/hudb|music|zvuk|akusti|audio|sound/.test(clues)){
    motif='scope';tone=1;variant=3;
  }else if(/vesmir|astronom|hvezd|planet|kosm|space|paralax|galax|mapy|mapov|zemepis|geograf|geograph|navigac/.test(clues)){
@@ -102,7 +112,51 @@ function plate(a){
    dots[(i%3?0:2)+(rand()>.5?1:0)]+=dot;
  }
  s+=dots.map((d,i)=>line(d,i<2?ink:glow,i%2?1.5:.65,.88)).join('');
- if(motif==='dish'){
+ if(motif==='talk'){
+   s+=ring(210,92,129,ink,1,.25)+ring(210,92,157,ink,1,.15);
+   if(variant===2){
+     s+=box(120,39,180,111,12,ink)+fill('M121 145L198 85Q210 76 222 85L299 145Z',back);
+     s+=fill('M120 43L201 109Q210 116 219 109L300 43Q296 38 289 38H131Q124 38 120 43',paper);
+   }else{
+     s+=box(190,71,134,72,35,glow)+fill('M279 138l26 19-4-36',glow);
+     s+=box(93,26,151,88,44,ink)+fill('M119 88l-9 44 47-27',ink);
+     s+=repeat(3,i=>circle(258+18*i,111,4,paper));
+   }
+   if(variant===1)s+=repeat(3,i=>circle(141+28*i,70,7,base));
+   else s+='<g transform="translate('+(variant===2?'210 91':'168 69')+')">'+
+     fill('M0 26L-25 1C-44-22-12-36 0-17C12-36 44-22 25 1Z',glow)+'</g>';
+ }else if(motif==='daily'){
+   s+=circle(210,92,111,back)+circle(323,46,22,glow);
+   s+=line('M47 148H367M66 158H183M201 158H313',ink,2,.48);
+   if(variant===0){
+     s+=box(158,18,104,128,9,paper)+line('M159 45H261M170 32H192',base,3);
+     s+=circle(246,32,5,glow)+circle(210,94,40,ink)+circle(210,94,32,base);
+     s+=fill('M179 95Q193 79 210 95T241 95A31 31 0 0 1 179 95',back);
+     s+=circle(203,78,6,paper)+circle(220,88,3,paper)+circle(218,65,3,ink);
+   }else if(variant===1){
+     s+=box(118,129,184,10,5,ink)+box(137,74,146,55,7,glow)+box(137,98,146,9,1,ink);
+     s+=fill('M137 83V67Q137 57 149 57H271Q283 57 283 67V84Q271 99 259 84Q247 73 235 84Q223 99 210 84Q197 73 185 84Q173 99 161 84Q149 73 137 83',paper);
+     s+=repeat(5,i=>circle(154+i*28,49,9,glow));
+   }else{
+     s+=box(128,36,139,110,10,paper)+box(128,36,139,28,8,glow)+line('M158 25V47M236 25V47',ink,8);
+     s+=repeat(12,i=>box(145+(i%4)*27,74+Math.floor(i/4)*22,14,12,2,ink));
+     s+=circle(260,105,47,base)+circle(260,105,39,glow)+line('M260 79V105L278 116',paper,5);
+   }
+ }else if(motif==='lens'){
+   s+=line(repeat(7,i=>'M0 '+(122+i*8)+'Q125 '+(32+i*8)+' 232 100T438 75'),ink,1,.29);
+   if(variant===2){
+     s+=circle(211,95,60,back)+fill('M214 35a60 60 0 0 1 0 120Q275 95 214 35',ink);
+     s+='<g transform="rotate(-20 211 95)">'+line('M151 79C25 91 89 146 248 122S355 68 271 74',paper,5)+'</g>'+circle(299,33,16,glow);
+   }else if(variant===1){
+     s+=repeat(8,i=>line('M'+(176+i*10)+' 80q'+(i-3.5)*12+' 70 '+(i-3.5)*22+' 49t'+(i-3.5)*7+' -24',i%2?glow:ink,7));
+     s+=circle(211,64,43,glow)+circle(194,74,10,paper)+circle(228,74,10,paper)+circle(196,74,5,base)+circle(230,74,5,base);
+   }else{
+     s+=box(103,23,214,129,4,ink)+box(113,33,194,109,1,back)+circle(162,68,22,glow);
+     s+=fill('M114 126L216 48 260 97 282 81 306 105V141H114Z',base);
+     s+=line('M271 111L311 151',glow,15)+circle(243,87,42,ink)+circle(243,87,35,base);
+     s+=fill('M213 87Q243 55 273 87Q243 119 213 87',paper)+circle(243,87,13,glow)+circle(243,87,7,base);
+   }
+ }else if(motif==='dish'){
    // The original first card, including its sun and reflector angle.
    s+=line(repeat(16,i=>'M'+i*28+' 0v184')+repeat(7,i=>'M0 '+i*28+'h420'),back,1,.32);
    s+=line(repeat(9,i=>'M-28 '+(151+i*6)+'Q132 '+(72+i*3)+' 259 '+(159+i*3)+'T470 119'),ink,.8,.36);

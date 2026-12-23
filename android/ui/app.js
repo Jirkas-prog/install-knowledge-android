@@ -15,9 +15,9 @@ function prose(value){
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const date=ts=>new Date(ts).toLocaleDateString(lang==='cs'?'cs-CZ':'en-GB');
 const duration=ms=>ms<60000?(Math.round(ms/100)/10).toLocaleString(lang)+' s':Math.floor(ms/60000)+' min '+Math.floor(ms%60000/1000)+' s';
-const votes=['kp','kn','np','nn'], pages=['home','library','stats','settings'];
+const votes=['kp','kn','np','nn'], pages=['home','feed','library','stats','settings'];
 let cfg=JSON.parse(api.status()), foreground=cfg.foreground!==false, data, marks, deck, pos;
-let page='home', mode='allCards', topic='', query='', modal='', syncBusy=false, autoSync=false, syncError='', connectType='github';
+let page='browse', mode='allCards', topic='', query='', modal='', syncBusy=false, autoSync=false, syncError='', connectType='github';
 let analyticsOnly=false, pairingRequest=false, statsBusy=false, statsError='';
 let visit=null, touch=null, toastTimer, lastSync=0, previousVisit=null, confirmAction='', focusBefore=null;
 lang=cfg.lang||'cs';
@@ -35,7 +35,7 @@ function applyStyle(){
  const theme=preference();
  root.dataset.theme=theme==='system'?(cfg.systemNight?'studio':'desk'):theme;
  root.dataset.size=cfg.size||'normal';
- root.dataset.readingMode=scrollMode()?'scroll':'cards';
+ root.dataset.readingMode='scroll';
  requestAnimationFrame(measureCard);
 }
 function measureCard(){
@@ -43,9 +43,11 @@ function measureCard(){
 }
 function systemTheme(dark){cfg.systemNight=dark;applyStyle()}
 function readState(){
+ rows=[];shelfKey=shelfTitle=browseFilter='';browseTop=chipsLeft=0;browseLimit=18;rowOffsets.clear();
  libraryReturn=null;visibleList=[];recentSet.clear();
  cfg=JSON.parse(api.status()); lang=cfg.lang||'cs';previousVisit=null;pendingFeed=false;readingFilter=null;
  data=JSON.parse(api.feed()).articles; marks=Object.assign(Object.create(null),JSON.parse(api.marks()));
+ feedCursor=cfg.last||'';feedTrail=[];
  mode='allCards';topic='';query='';deck=data.slice();
  pos=Math.max(0,deck.findIndex(a=>a.id===cfg.last));
  // Resume the current card without stranding the reader behind new suggestions.
@@ -71,7 +73,11 @@ function start(){
  const resume=previousVisit && previousVisit.id===a.id;
  visit={id:a.id,active:now,checkpoint:now,depth:0,total:resume?previousVisit.total:0,action:resume?previousVisit.action:false};
  if(!resume)log('visit',mode);
- api.pref('last',a.id);
+ if(!shelfKey){
+   if(libraryReturn||mode!=='allCards'||topic||query)feedTrail=[];
+   feedCursor=a.id;
+   api.pref('last',a.id);
+ }
  if(!mark(a).seen){mark(a).seen=true;save(a)}
 }
 function tick(stop=false){
@@ -104,7 +110,7 @@ function depth(){
 }
 // A drag exposes one neighbouring card. Only advance() changes the active
 // article, updates the reading history or opens a scheduled question.
-const scrollMode=()=>cfg.readingMode==='scroll';
+const scrollMode=()=>page==='home';
 const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 let motion=null, flingFrame=0, suppressTap=false, lastWheel=-Infinity;
 function nextIndex(step){
@@ -272,17 +278,141 @@ function appearance(){
  const tile=k=>btn('theme:'+k,
    (k==='system'?icon('phone',20):'<span aria-hidden="true" class="sample '+k+'"><i></i><i></i><i></i></span>')+
    '<span>'+t(k)+'</span>'+icon('check',16),'scheme '+(k===selected?'chosen':''),'aria-pressed="'+(k===selected)+'"');
- return choices('readingMode',['cards','scroll'],scrollMode()?'scroll':'cards')+
-    '<p class="readingHint">'+t(scrollMode()?'scrollHint':'cardsHint')+'</p>'+
-    '<h3>'+t('theme')+'</h3><div class="schemes" role="group" aria-label="'+t('theme')+'">'+
+ return '<h3>'+t('theme')+'</h3><div class="schemes" role="group" aria-label="'+t('theme')+'">'+
     ['studio','desk','dock','system'].map(tile).join('')+'</div>'+
     choices('size',['normal','large','extra'],cfg.size||'normal');
+}
+// Keep a section reader under the Reading tab until the user chooses the full Feed.
+function selectNav(){
+ const tab=page==='browse'||(page==='home'&&shelfKey)?'home':page==='home'?'feed':page;
+ for(const button of nav.children){
+   const active=button.dataset.act==='page:'+tab;
+   button.classList.toggle('active',active);
+   if(active)button.setAttribute('aria-current','page');
+   else button.removeAttribute('aria-current');
+ }
+}
+// Home is a catalogue. Only an explicit choice starts a reading visit.
+let rows=[], shelfKey='', shelfTitle='', browseFilter='', browseTop=0, chipsLeft=0, feedCursor='', feedTrail=[];
+const rowOffsets=new Map();
+function rememberBrowse(){
+ if(page!=='browse')return;
+ browseTop=main.scrollTop;
+ chipsLeft=$('#browseTopics')?.scrollLeft||0;
+ for(const strip of main.querySelectorAll('.shelfStrip'))rowOffsets.set(rows[+strip.dataset.index].key,strip.scrollLeft);
+}
+function homeRows(){
+ const ranked=selection({mode:'personal',topic:'',query:''});
+ const groups=[], topics=new Map();
+ for(const a of ranked){
+   if(!topics.has(a.topic))topics.set(a.topic,[]);
+   topics.get(a.topic).push(a);
+ }
+ const add=(key,title,cards)=>{if(cards.length)groups.push({key,title,cards})};
+ const picks=ranked.slice(0,8);
+ add('picks',t('forYou'),picks);
+ const unread=ranked.filter(a=>!marks[a.id]?.seen);
+ const other=unread.filter(a=>!picks.includes(a));
+ // In the bundled collection newly added cards are appended. A personal
+ // source keeps its own ranking when no publication dates are available.
+ if(!cfg.custom)other.reverse();
+ add('new',t('freshReads'),other.length?[...other,...unread.filter(a=>picks.includes(a))]:unread);
+ const categories=[
+   ['curious',['kuriozity','zajimavosti','curiosities','oddities']],
+   ['life',['ze zivota','kazdodenni zivot','prakticky zivot','everyday life','life skills']],
+   ['relations',['vztahy','mezilidske vztahy','partnerstvi','relationships','komunikace','relationships & communication']]
+ ];
+ const grouped=new Set();
+ for(const [key,names] of categories){
+   const cards=ranked.filter(a=>names.includes(norm(a.topic.trim()))||
+     terms(a.tags,24,64).some(label=>names.includes(norm(label.trim()))));
+   for(const topic of topics.keys())if(names.includes(norm(topic.trim())))grouped.add(topic);
+   add(key,t(key),cards);
+ }
+ add('saved',t('saved'),ranked.filter(a=>marks[a.id]?.heart));
+ for(const [topic,cards] of topics)if(!grouped.has(topic))add('topic/'+topic,topic,cards);
+ return groups;
+}
+function shelfCard(a,i,n){
+ const minutes=Math.max(1,Math.ceil((a.body+' '+a.summary).split(/\s+/).length/200));
+ const saved=marks[a.id]?.heart;
+ return btn('shelf:'+i+'.'+n,
+   '<span class="poster">'+plate(a)+'<span class="minutes">'+minutes+' min</span>'+
+     (saved?'<span class="kept">'+icon('heart',15,true)+'</span>':'')+'</span>'+
+   '<span class="shelfTitle">'+prose(a.title)+'</span>'+
+   '<span class="byline">'+esc(a.topic)+(a.learning?.level?' · '+t('level')+' '+esc(a.learning.level):'')+'</span>',
+   'shelfCard','aria-label="'+esc(a.title+' · '+a.topic)+'"');
+}
+function browse(){
+ rows=homeRows();
+ const selected=rows.findIndex(r=>r.key===browseFilter);
+ if(selected<0)browseFilter='';
+ const single=selected>=0;
+ const chip=(name,i)=>btn('browse:'+i,esc(name),'chip'+(i===selected?' chosen':''),'aria-pressed="'+(i===selected)+'"');
+ const drawRow=(r,i)=>{
+   const count=single?Math.min(r.cards.length,browseLimit):Math.min(r.cards.length,8);
+   return '<section class="shelf'+(i===0&&!single?' feature':'')+'" aria-labelledby="row'+i+'">'+
+     '<div class="shelfHead"><h2 id="row'+i+'">'+esc(r.title)+'</h2>'+
+     (single?btn('browse:-1',icon('left',16)+t('backToHome'),'allLink'):
+       btn('browse:'+i,t('seeShelf')+icon('right',16),'allLink','aria-label="'+esc(t('seeShelf')+' · '+r.title)+'"'))+
+     '</div><div class="'+(single?'shelfGrid':'shelfStrip')+'" data-index="'+i+'">'+
+     r.cards.slice(0,count).map((a,n)=>shelfCard(a,i,n)).join('')+'</div>'+
+     (single&&count<r.cards.length?btn('moreBrowse',t('more'),'soft moreBrowse'):'')+'</section>';
+ };
+ main.innerHTML='<div id="browseTopics">'+chip(t('browseAll'),-1)+rows.map((r,i)=>['picks','new'].includes(r.key)?'':chip(r.title,i)).join('')+'</div>'+
+   (single?drawRow(rows[selected],selected):rows.slice(0,browseLimit).map(drawRow).join(''))+
+   (!single&&rows.length>browseLimit?btn('moreBrowse',t('more'),'soft moreBrowse'):'')+
+   (!rows.length?'<div class="empty"><p>'+t('empty')+'</p></div>':'');
+ for(const strip of main.querySelectorAll('.shelfStrip'))strip.scrollLeft=rowOffsets.get(rows[+strip.dataset.index].key)||0;
+ $('#browseTopics').scrollLeft=chipsLeft;
+ main.scrollTop=browseTop;
+}
+let browseLimit=18;
+main.addEventListener('wheel',e=>{
+ if(page!=='browse'||e.ctrlKey||!e.shiftKey||!e.deltaY)return;
+ const strip=e.target.closest('.shelfStrip,#browseTopics');
+ if(strip){e.preventDefault();strip.scrollLeft+=e.deltaY}
+},{passive:false});
+function browseGroup(i){
+ rememberBrowse();
+ if(i>=0&&!rows[i])return;
+ browseFilter=rows[i]?.key||'';browseTop=0;browseLimit=18;
+ browse();
+}
+function readShelf(value){
+ const [i,n]=value.split('.').map(Number),r=rows[i];
+ if(page!=='browse'||!r?.cards[n])return;
+ rememberBrowse();
+ mode='section';topic='';query='';
+ log('filter',r.key,{},null);
+ openSelection(n,r.cards.slice(),false,r);
+}
+function openTab(tab){
+ if(tab==='home'){
+   if(page==='browse'){browseFilter='';browseTop=chipsLeft=0;rowOffsets.clear();browse();log('menu','home',{},null);return}
+   go('browse','home');return;
+ }
+ if(tab!=='feed'){go(tab);return}
+ if(page==='home'&&current()&&!shelfKey&&mode==='allCards'&&!topic&&!query&&!libraryReturn){
+   log('menu','feed',{},null);return;
+ }
+ rememberBrowse();finishTouch('cancel');tick(true);hide(false);
+ readingFilter=libraryReturn=null;shelfKey=shelfTitle='';
+ mode='allCards';topic='';query='';applyRefresh();
+ deck=selection({mode:'personal',topic:'',query:''});
+ // Keep the path back through previously opened Feed cards. Rebuild the
+ // rest from the current source, dropping entries that are no longer visible.
+ const remaining=new Map(deck.map(a=>[a.id,a]));
+ const trail=[];
+ for(const id of feedTrail.length?feedTrail:[feedCursor]){
+   if(remaining.has(id)){trail.push(remaining.get(id));remaining.delete(id)}
+ }
+ deck=trail.concat([...remaining.values()]);
+ pos=Math.max(0,trail.length-1);page='home';log('menu','feed',{},null);render();maybeRefresh();
 }
 function adjust(key,value){
  cfg[key]=value;api.pref(key,value);applyStyle();
  const wrap=modal?layer:main;
- const hint=wrap.querySelector('.readingHint');
- if(key==='readingMode'&&hint)hint.textContent=t(scrollMode()?'scrollHint':'cardsHint');
  wrap.querySelectorAll('button[data-act^="'+key+':"]').forEach(b=>{
    const selected=b.dataset.act===key+':'+value;
    b.classList.toggle('chosen',selected);b.setAttribute('aria-pressed',String(selected));
@@ -291,11 +421,16 @@ function adjust(key,value){
 function render(){
  document.documentElement.lang=lang;
  head.innerHTML=`<div class="brand" aria-label="Install Knowledge the APP">${logo}<b>Install Knowledge</b></div>`+
-   (page==='home'?symbol('find','search',t('search'),'round')+btn('format','Aa','round format','aria-label="'+t('appearance')+'"')+symbol('help','help',t('help'),'round help'):
+   (page==='home'||page==='browse'?symbol('find','search',t('search'),'round')+btn('format','Aa','round format','aria-label="'+t('appearance')+'"')+symbol('help','help',t('help'),'round help'):
     (page==='library'&&cfg.saved&&cfg.custom?symbol('reload','refresh',t('openSource'),'round',syncBusy||statsBusy?'disabled':''):''));
- nav.innerHTML=pages.map(k=>btn('page:'+k,icon(k,22)+'<span>'+t(k)+'</span>',page===k?'active':'',page===k?'aria-current="page"':'')).join('');
+ if(page==='home'&&shelfKey){
+   head.querySelector('.brand').outerHTML=btn('backShelf',icon('left',22)+'<span>'+esc(shelfTitle)+'</span>','sectionBack','aria-label="'+esc(t('backToHome')+' · '+shelfTitle)+'"');
+ }
+ nav.innerHTML=pages.map(k=>btn('page:'+k,icon(k,22)+'<span>'+t(k)+'</span>')).join('');
+ selectNav();
  main.className=page; main.scrollTop=0;
- if(page==='home')renderCard();
+ if(page==='browse')browse();
+ else if(page==='home')renderCard();
  else if(page==='library')library();
  else if(page==='settings')settings();
  else stats();
@@ -307,14 +442,14 @@ function slideMarkup(index,preview=false){
    const review=mode==='due',quick=mode==='quick',next=upcoming(),remaining=review&&data.some(isDue);
    return `<div class="empty">${icon('check',48)}<h1>${t(review&&!remaining?'readyDone':quick?'quickEnd':deck.length?'end':'empty')}</h1>
    ${review&&!remaining&&next?`<p>${t('nextDue')} · ${stamp(next)}</p>`:''}
-   ${review?(remaining?btn('filter:due',t('reviewAll'),'primary'):''):quick?btn('quick',t('another'),'primary'):btn('again',t(deck.length?'again':'reset'),'primary')}
-   ${deck.length?btn('prev',icon('left',18)+t('backCard'),'soft endBack'):''}${btn('page:library',t('library'),'soft')}${btn('topics',t('topics'),'soft')}</div>`;
+   ${shelfKey?btn('backShelf',t('backToHome'),'primary')+(deck.length?btn('again',t('again'),'soft'):''):review?(remaining?btn('filter:due',t('reviewAll'),'primary'):''):quick?btn('quick',t('another'),'primary'):btn('again',t(deck.length?'again':'reset'),'primary')}
+   ${deck.length?btn('prev',icon('left',18)+t('backCard'),'soft endBack'):''}${shelfKey?'':btn('page:library',t('library'),'soft')+btn('topics',t('topics'),'soft')}</div>`;
  }
  const min=Math.max(1,Math.ceil((a.body+' '+a.summary).split(/\s+/).length/200));
  const study=learningOf(a),serverReason=recommendation(a)?a.recommendation.reason:'';
  const why=serverReason?btn('why',icon('spark',16)+'<span>'+t('short_'+serverReason)+'</span>','why'):'';
  return `<section class="feedCard" ${preview?'':'id="card" aria-labelledby="cardTitle"'}>
-   <div class="hero">${plate(a)}<div class="coverTags">${btn('topics','<span>'+esc(topic||a.topic)+'</span>'+icon('down',16),'tag','aria-label="'+t('selectTopic')+' · '+esc(topic||a.topic)+'"')}${why}</div></div>
+   <div class="hero">${plate(a)}<div class="coverTags">${shelfKey?'<span class="tag">'+esc(a.topic)+'</span>':btn('topics','<span>'+esc(topic||a.topic)+'</span>'+icon('down',16),'tag','aria-label="'+t('selectTopic')+' · '+esc(topic||a.topic)+'"')}${why}</div></div>
    <div class="story">
     <article>
      <div class="meta">${icon('timer',15)} ${min} min
@@ -377,7 +512,7 @@ function applyRefresh(){
  const kept=ranked?deck.slice(0,pos+1):deck;
  const prefix=kept.map(a=>ids.get(a.id)).filter(Boolean);
  const listed=new Set(prefix.map(a=>a.id));
- deck=filter.mode==='quick'?prefix:prefix.concat(fresh.filter(a=>!listed.has(a.id)));
+ deck=(filter.mode==='quick'||filter.mode==='section')?prefix:prefix.concat(fresh.filter(a=>!listed.has(a.id)));
  const i=deck.findIndex(a=>a.id===previous);
  pos=i>=0?i:Math.min(kept.slice(0,pos).filter(a=>ids.has(a.id)).length,Math.max(0,deck.length-1));
  return !!previous&&!ids.has(previous);
@@ -394,7 +529,10 @@ function advance(step,by){
  renderCard();start();if(current()&&(mode==='due'||mode==='quick'&&isDue(current())))askRecall();
 }
 let readingFilter;
-function go(name){
+function go(name,menuTag=name){
+ if(page==='home'&&!shelfKey&&!libraryReturn&&mode==='allCards'&&!topic&&!query)
+   feedTrail=deck.slice(0,pos+1).map(a=>a.id);
+ rememberBrowse();
  finishTouch('cancel');tick(true);hide(false);
  if(page==='library' && name!=='library' && readingFilter){
    ({mode,topic,query}=readingFilter);readingFilter=null;
@@ -402,11 +540,11 @@ function go(name){
  if(name==='library' && page!=='library'){
    readingFilter={mode,topic,query};
    if(libraryReturn)({mode,topic,query,shown}=libraryReturn);
-   else{mode=mode==='quick'?'personal':mode;topic='';query='';shown=36}
+   else{mode=mode==='quick'||mode==='section'?'personal':mode;topic='';query='';shown=36}
  }
  applyRefresh();
  const enteringStats=name==='stats'&&page!=='stats';
- log('menu',name,{},null);page=name;
+ log('menu',menuTag,{},null);page=name;
  if(page==='stats'||page==='settings')cfg=JSON.parse(api.status());
  render();
  if(name==='library'&&libraryReturn)main.scrollTop=libraryReturn.scroll;
@@ -437,9 +575,12 @@ function goBack(){
    else hide();
    return true;
  }
- if(page!=='home'){go('home');libraryReturn=null;return true}
- if(libraryReturn){go('library');return true}
- return false;
+ if(page==='browse'){
+   if(browseFilter){browseGroup(-1);return true}
+   return false;
+ }
+ if(page==='home'&&libraryReturn){go('library');return true}
+ go('browse','home');return true;
 }
 function toggleStyle(){
  const el=$('#inlineStyle');
@@ -598,7 +739,8 @@ function list(limit=36){
    return btn('open:'+i,`<div class="mini">${plate(a)}</div><span><small>${esc(a.topic)}${label?' · '+esc(label):''}</small><b>${prose(a.title)}</b></span>${m.heart?icon('heart',17,true):''}`,'entry');
  }).join('')||`<p class="none">${empty}</p>${btn('reset',t('reset'),'soft')}`)+(items.length>limit?btn('more:'+(limit+36),t('more'),'soft'):'');
 }
-function openSelection(i,items=selection(),quick=false){
+function openSelection(i,items=selection(),quick=false,shelf=null){
+ shelfKey=shelf?.key||'';shelfTitle=shelf?.title||'';
  if(page==='library')libraryReturn={mode,topic,query,shown,scroll:main.scrollTop};
  else if(!quick)libraryReturn=null;
  tick(true);hide(false);readingFilter=null;
@@ -715,7 +857,7 @@ function settings(){
  <h3>${t('analytics')}</h3>${accountPanel(true)}${legacyPanel()}
 
  <h3>${t('lang')}</h3><div class="seg">${['cs','en'].map(l=>btn('lang:'+l,l==='cs'?'Čeština':'English',lang===l?'chosen':'','aria-pressed="'+(lang===l)+'"')).join('')}</div>
- <small class="version">Install Knowledge the APP · Android 0.6.0</small></div>`;
+ <small class="version">Install Knowledge the APP · Android 0.7.0</small></div>`;
 }
 function form(type,only=false){
  connectType=type;analyticsOnly=only;
@@ -776,7 +918,8 @@ function synced(error){
      }
    }
    if(!modal && page!=='home'){
-     applyRefresh();
+     rememberBrowse();applyRefresh();
+     if(page==='browse')browse();
       if(page==='library'){const y=main.scrollTop;library();main.scrollTop=manual?0:y}
      if(page==='settings')settings();
      if(page==='stats'){stats();sendStats()}
@@ -784,10 +927,10 @@ function synced(error){
     notice(manual&&serverFeed()&&page==='home'?'rankReady':'updated');return;
  }
  pendingFeed=false;tick(true);hide(false);api.select(true);readState();
- page='home';render();log('sync',cfg.type);notice('connectedOK');
+ page='browse';render();log('sync',cfg.type);notice('connectedOK');
 }
 function maybeRefresh(){
- if(page==='home' && cfg.auto && cfg.custom && !cfg.locked && !modal && Date.now()-Math.max(cfg.updated||0,lastSync)>21600000)sync('',true);
+ if((page==='home'||page==='browse') && cfg.auto && cfg.custom && !cfg.locked && !modal && Date.now()-Math.max(cfg.updated||0,lastSync)>21600000)sync('',true);
 }
 function confirmChoice(type){
  confirmAction=type;
@@ -799,11 +942,15 @@ function handle(action){
  switch(k){
  case 'next':turn(1,'button');break;
  case 'prev':turn(-1,'button');break;
- case 'again':if(!deck.length){mode='allCards';topic='';query='';deck=data.slice()}pos=0;render();break;
+ case 'again':if(!deck.length&&shelfKey){go('browse','home');break}if(!deck.length){mode='allCards';topic='';query='';deck=data.slice()}pos=0;render();break;
  case 'find':go('library');$('#q').focus();break;
  case 'format':show('format',t('appearance'),appearance()+(current()?'<p class="bodyText">'+prose(current().summary)+'</p>':''));break;
  case 'inlineFormat':toggleStyle();break;
- case 'theme':case 'size':case 'readingMode':adjust(k,v);break;
+ case 'theme':case 'size':adjust(k,v);break;
+ case 'shelf':readShelf(v);break;
+ case 'browse':browseGroup(Number(v));break;
+ case 'backShelf':go('browse','home');break;
+ case 'moreBrowse':rememberBrowse();browseLimit+=24;browse();break;
  case 'why':show('why',t('why'),recommendation(current())+btn('detail',t('read'),'primary'));break;
  case 'quiz':askRecall();break;
  case 'afterGrade':hide(false);advance(1,'button');break;
@@ -823,7 +970,7 @@ function handle(action){
    if(page==='library'){hide(false);shown=36;library()}else openSelection(0);break;
  case 'reset':topic='';mode='allCards';query='';shown=36;library();break;
  case 'more':list(Number(v));break; case 'open':openListed(Number(v));break;
- case 'page':go(v);break;
+ case 'page':openTab(v);break;
  case 'rate':case 'react':react(v);break;
  case 'detail':detail();break;
  case 'link':log('source',v);api.open(current().sources[Number(v)].url);break;
@@ -848,7 +995,7 @@ function handle(action){
    sync(JSON.stringify(obj),false,analyticsOnly);break;
  }
  case 'refresh':sync();break;
- case 'use':if(!syncBusy){api.select(v==='1');readState();go('home');maybeRefresh()}break;
+ case 'use':if(!syncBusy){api.select(v==='1');readState();go('browse','home');maybeRefresh()}break;
  case 'forget':case 'erase':case 'unpair':case 'migrate':case 'clearLegacy':confirmChoice(k);break;
  case 'confirm':hide(false);
    if(confirmAction==='forget'){api.forget();readState();syncError=''}
@@ -883,4 +1030,4 @@ document.addEventListener('keydown',e=>{
 });
 window.addEventListener('resize',()=>{finishTouch('cancel');measureCard()});
 if(document.fonts)document.fonts.ready.then(measureCard);
-readState();render();if(api.ready)api.ready();log('open');maybeRefresh();
+readState();render();if(api.ready)api.ready();log('open','',{},null);maybeRefresh();

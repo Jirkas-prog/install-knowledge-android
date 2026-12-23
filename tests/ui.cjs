@@ -65,7 +65,9 @@ async function main(){
    await page.goto('https://appassets.androidplatform.net/index.html');
    page.setDefaultTimeout(3800);
    const button=k=>page.locator('[data-act="'+k+'"]');
-   const click=k=>button(k).click();
+   const click=async k=>{await button(k).click();if(['next','prev','afterGrade'].includes(k))await page.waitForFunction(()=>!motion)};
+   await page.locator('#main.browse .shelfCard').first().waitFor();
+   await click('page:feed');
    await page.locator('#card h1').waitFor();
    assert.equal(await page.locator('#card h1').innerText(),feed.articles[0].title);
    assert.equal(await button('why').count(),0,'Local articles cannot add a server recommendation badge');
@@ -173,7 +175,7 @@ async function main(){
    assert.equal(await page.locator('.entry b').textContent(),feed.articles[0].title);
    await click('open:0');await click('page:settings');await click('lang:en');
    assert.equal(await page.locator('h1').innerText(),'Settings');
-   assert.match(await page.locator('.version').textContent(),/0\.6\.0/);
+   assert.match(await page.locator('.version').textContent(),/0\.7\.0/);
    assert.equal(await pressed('theme:system'),'true');
    assert.equal(await pressed('size:normal'),'true');
    await click('connect');
@@ -235,7 +237,7 @@ async function main(){
    };
    await click('page:settings');await click('connect');
    await page.locator('input[name=repo]').fill('user/read');await click('saveFeed');
-   await page.locator('#card h1').waitFor();
+   await page.locator('#main.browse').waitFor();
    await click('page:settings');await click('pair');
    assert.equal(await page.locator('[data-act^="type:"]').count(),0);
    assert.match(await page.locator('.disclosure').textContent(),/stay the same/);
@@ -245,7 +247,7 @@ async function main(){
    assert.deepEqual(await overflows(),[]);
    await click('toggle:metrics');
    const n=await page.evaluate(()=>events.length);
-   await click('page:home');await click('next');await click('page:stats');
+   await click('page:feed');await click('next');await click('page:stats');
    assert.equal(await page.evaluate(()=>events.length),n);
    await page.waitForFunction(()=>!statsBusy);
    assert.equal(await page.evaluate(()=>pulls),1);
@@ -270,7 +272,7 @@ async function main(){
      assert.match(await page.locator('.disclosure').textContent(),/both articles and analytics/);
      await haFields('other');
      await page.waitForFunction(()=>document.querySelector('#failure').textContent.includes('disconnect'));
-     await haFields('allowed');await page.locator('#card h1').waitFor();
+     await haFields('allowed');await page.locator('#main.browse').waitFor();
      await click('page:library');await click('filter:personal');
      assert.deepEqual(await page.evaluate(()=>selection().map(a=>a.id)),[feed.articles[0].id,feed.articles[3].id]);
      await click('open:0');await click('why');
@@ -280,13 +282,13 @@ async function main(){
      await page.evaluate(newCard=>window.nextFeed=[newCard,data[1],data[0]],feed.articles[1]);
      await click('reload');await page.waitForFunction(()=>!syncBusy);
      assert.deepEqual(await page.locator('.entry b').allTextContents(),[1,3,0].map(i=>feed.articles[i].title));
-     await click('page:home');
+     await click('page:feed');
      assert.equal(await page.locator('#card h1').innerText(),feed.articles[0].title);
      await click('next');assert.equal(await page.locator('#card h1').innerText(),feed.articles[1].title);
      await click('prev');
      // A full reload resumes the same card and keeps both new suggestions reachable.
      await click('page:settings');await page.evaluate(()=>window.nextFeed=data);
-     await click('refresh');await page.locator('#card h1').waitFor();
+     await click('refresh');await page.locator('#main.browse').waitFor();await click('page:feed');await page.locator('#card h1').waitFor();
      assert.deepEqual(await page.evaluate(()=>deck.map(a=>a.id)),[0,1,3].map(i=>feed.articles[i].id));
      assert.equal(await page.locator('#card h1').innerText(),feed.articles[0].title);
      // A background sync reorders the unread tail without changing the open card.
@@ -309,7 +311,7 @@ async function main(){
      await haFields('denied');
      await page.waitForFunction(()=>document.querySelector('#failure').textContent.includes('denied'));
      assert.equal(await page.evaluate(()=>serverFeed()),true);
-     await click('close');await click('page:home');await click('detail');
+     await click('close');await click('page:feed');await click('detail');
      await page.evaluate(()=>sync('',true));await page.waitForFunction(()=>!syncBusy);
      assert.deepEqual(await page.evaluate(()=>[modal,cfg.custom,data.length]),['',false,feed.articles.length]);
      await click('page:settings');await click('unpair');await click('confirm');
@@ -321,7 +323,7 @@ async function main(){
      await click('forget');await click('confirm');assert.equal(await page.evaluate(()=>mock.paired),true);
    }
    await click('lang:cs');
-   await click('page:home');await click('topics');await click('topic:0');
+   await click('page:feed');await click('topics');await click('topic:0');
    await page.evaluate(()=>{lifecycle(false);lifecycle(true);});
    await click('help');await click('close');
    assert.deepEqual(await overflows(),[]);

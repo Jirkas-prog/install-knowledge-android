@@ -1,24 +1,28 @@
 # Install Knowledge the APP
 
-Read short, sourced articles on Android, flag what was new or useful, and test what you remember. The offline starter collection includes 24 Czech cards across 15 subjects, with eight on advanced radio frequency engineering. Switch the interface between English and Czech in **Settings**. Articles stay in their original language.
+Read short, sourced articles on Android, flag what was new or useful, and test what you remember. The offline starter collection includes 33 Czech cards across 18 subjects, including 8 on advanced radio frequency engineering. Switch the interface between English and Czech in **Settings**. Articles stay in their original language.
 
-[Download the Android 0.6.0 APK](https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.6.0/Install-Knowledge-the-APP-Android-0.6.0.apk) · [Release notes](https://github.com/Jirkas-prog/install-knowledge-android/releases/tag/v0.6.0) · [Home Assistant companion 1.5.0](https://github.com/Jirkas-prog/home-assistant-addons/tree/main/install_knowledge)
+[Download the Android 0.7.0 APK](https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.7.0/Install-Knowledge-the-APP-Android-0.7.0.apk) · [Release notes](https://github.com/Jirkas-prog/install-knowledge-android/releases/tag/v0.7.0) · [Home Assistant companion 1.7.0](https://github.com/Jirkas-prog/home-assistant-addons/tree/main/install_knowledge)
 
-![Android reader in Studio, a vertical swipe and reading mode settings in Dock](store/install-knowledge-android/preview.jpg)
+![Install Knowledge on Android with reading recommendations and the Feed tab](store/install-knowledge-android/preview.jpg)
 
-## Vertical feed
+## Read in a web browser
 
-Choose **Aa → Reading mode → Vertical feed** or open the same control in **Settings**. Swipe up to move forward one card, or down to return. You can peek at a neighbouring card by dragging a short distance and releasing. It only counts as a visit once it opens. Swipe down on the end screen to return to the last card.
+Open **Read with Home Assistant** in companion 1.7.0 if your account is linked. With a personal reader token, choose **Open my dashboard → Read** over HTTPS. Both routes open the same **Read** home page as on Android. Use a touchscreen, mouse wheel or arrow keys. Wait for **Saved** before closing. The browser rebuilds reactions, review dates and the last available card from retained account history. [Setup and privacy](https://github.com/Jirkas-prog/home-assistant-addons/blob/main/install_knowledge/DOCS.md) · [Web reader preview](https://raw.githubusercontent.com/Jirkas-prog/home-assistant-addons/main/docs/catalog/images/install_knowledge.png)
 
-On long cards, scroll the text to the edge, then swipe again to change cards. Reading the full article or answering a quiz stays inside that view. The arrows are always available. To return to the original controls, choose **Cards**. The phone remembers the reading mode across restarts.
+## Choose a section or open the full feed
+
+**Read** is the home page every time you open the reader. Browse a row sideways, tap **See all** to expand it or pick a topic at the top. Try **For you**, **New to read**, **Curiosities**, **Everyday life** or **Relationships**. Browsing covers leaves cards unread. Open a card and swipe up or down to move within that section. Tap the arrow beside its name or **Read** to return to the rows.
+
+**Feed**, the second icon in the bottom bar, opens the full collection in personalised order. It keeps its own place while you explore a section. Swipe up to advance one card or down to go back. A short drag previews a neighbouring card without recording a visit. On a long card, scroll to the end of the text and swipe again.
 
 ## Install or update
 
-1. Use an Android 8.0 or newer phone or tablet with an up-to-date Android System WebView. Use the signed universal `Install-Knowledge-the-APP-Android-0.6.0.apk` file.
+1. Use an Android 8.0 or newer phone or tablet with an up-to-date Android System WebView. Use the signed universal `Install-Knowledge-the-APP-Android-0.7.0.apk` file.
 2. Open the APK and confirm installation in Android. If Android asks, allow installs for the app opening this file. You can revoke that permission afterwards.
 3. Start reading offline without an account. For updates, install the new APK over the existing app. Android requires the same package (`cz.jirkas.installknowledge`) and signing identity to preserve your data.
 
-**Updating to 0.6.0** (`versionCode` 6) preserves your saved source, ratings, favourites and review dates when installed over the existing app. The default reading mode is Cards. Selecting Vertical feed does not change your theme or text size. This reader also works with companion 1.4.1.
+**Updating to 0.7.0** (`versionCode` 8) preserves your saved source, ratings, favourites and review dates when installed over the existing app. The Android reader can still connect to companion 1.4.1. Use 1.7.0 for the same home page and feed in a web browser.
 
 ## Try a short session offline
 
@@ -28,7 +32,7 @@ On long cards, scroll the text to the edge, then swipe again to change cards. Re
 
 ## Read and review
 
-Swipe up or left for the next card and down or right to go back. On tall cards, scroll vertically to read and swipe sideways to change cards. Links in the article detail open in your browser. You can rate the card on the right or use the same controls along the bottom of the detail.
+Tap **Read more** for the explanation, question and sources. Source links open in your browser. Rate the card on the right or use the same controls along the bottom of the detail.
 
 Tap **Aa** on a card, in an article or in a question, or open **Settings → Appearance**. Select **Studio**, **Desk**, **Dock** or **System**. System follows the phone’s dark or light preference using Studio or Desk. Choose a text size separately. Tap **Quiz** to open the question directly, the magnifying glass to search the library, or the subject on the cover to filter the feed.
 
@@ -43,7 +47,7 @@ Tap the same thumb again to undo your rating. The heart saves an especially usef
 
 On cards with study information, expand **Level** beside the skill in the article detail. Level 1 needs no specialist knowledge, level 2 applies basic ideas or takes several steps, and level 3 assumes subject knowledge. The panel lists the key concepts, prerequisites and alternative names or abbreviations. The level describes the card. Your own review date is scheduled separately.
 
-In **Library**, try searching for a concept or an abbreviation such as `IM3`. Search covers the title, summary, body, topic, folder, tags and all three study lists. It ignores case and diacritics. The question and solution stay out of the search index. Combine the search with a topic and filters such as **Favourites** or **Unread**. After opening a result, use Android’s Back button to return to the filtered list at the same scroll position. When you reopen the app, reading resumes at the last card if it is still available.
+In **Library**, try searching for a concept or an abbreviation such as `IM3`. Search covers the title, summary, body, topic, folder, tags and all three study lists. It ignores case and diacritics. The question and solution stay out of the search index. Combine the search with a topic and filters such as **Favourites** or **Unread**. After opening a result, use Android’s Back button to return to the filtered list at the same scroll position.
 
 ## Connect a collection
 
@@ -73,7 +77,7 @@ Select **Home Assistant** as your article source for recommendations from the co
 2. In **Library**, tap **Refresh articles**, or tap **Refresh** under **Settings → Article source**. The reader also tries to send pending events before requesting the feed. A failed transfer can leave recent actions out of the new order.
 3. Open **Library → For me** to see the list from the top. Tap the short reason on a card, such as **Your interests** or **Next step**, to open **Why now?** The same explanation appears under **Why this card?** in the detail. It reflects the last successful refresh. **Revisit** means you have seen the card before. The phone schedules the review date separately.
 
-When the server changes the order during reading, the app keeps your current card if it is still available. In **All** and **For me**, new suggestions follow it without repeating the cards you just passed. Reopening the app also puts the last card first so you can continue into the latest suggestions.
+If the server changes the order during reading, the app keeps your current card while it is available. In **Feed**, new suggestions follow it without repeating the cards you just passed. After reopening the app, tap **Feed** to continue from your last available card.
 
 The server uses only the signed-in reader's retained activity on currently accessible Home Assistant cards. It separates interest from familiarity.
 
@@ -96,6 +100,8 @@ A small [content-based model](https://developers.google.com/machine-learning/rec
 ## Reading data and privacy
 
 **Before pairing**, the app keeps your ratings, favourites, reading position, seen cards and review schedule on the device. It records no new analytics events. **After pairing**, measurement is enabled by default unless previously paused. When enabled, events from **all article sources** go to your chosen Home Assistant account. Changing or removing the article source keeps analytics connected.
+
+**Web reader activity** goes to the signed-in Home Assistant account independently of the phone’s measurement setting. Opening a card records a visit. Tab and section choices may also appear in history. Browsing covers does not mark them as read. The dashboard and its demo record no reading activity.
 
 **After access to a folder is revoked**, refresh your Home Assistant feed and reopen **Insights**. Companion 1.4.0 could still include your activity on those cards in the phone’s totals after the dashboard had excluded them. In 1.4.1 the Home Assistant summary counts only accessible cards, sessions and days with visits to those cards, and topics still available to you. Other source summaries and offline uploads work as before. Export and erasure still cover your entire retained history, including events for cards you can no longer open.
 
@@ -149,7 +155,7 @@ python build.py --init-signing
 
 The analytics tests use a simulated server and queue to check successful and interrupted erasure, access denial, account changes and events recorded during deletion. They require no account or running Home Assistant instance.
 
-Use `--init-signing` only for your first independent build. Keep `local/signing` private and backed up. Run `python build.py` for later builds. The signed APK is written to `dist`. A build signed with your own key cannot update the official installation. For the browser UI tests, make Playwright available to Node.js and run `node tests/ui.cjs`. Optionally point `QA_CHROME` at a local Chromium executable.
+Use `--init-signing` only for your first independent build. Keep `local/signing` private and backed up. Run `python build.py` for later builds. The signed APK is written to `dist`. A build signed with your own key cannot update the official installation. For the browser UI tests, make Playwright available to Node.js and run `node tests/ui.cjs`, `node tests/home.cjs` and `node tests/scroll.cjs`. Optionally point `QA_CHROME` at a local Chromium executable.
 
 ## Terms and dependencies
 
