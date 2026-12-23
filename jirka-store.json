@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "apps": [
+    {
+      "id": "install-knowledge-android",
+      "name": "Install Knowledge the APP",
+      "category": "android",
+      "version": "0.2.0",
+      "kind": "apk",
+      "description": "Čti krátké články, označ, co už znáš a co ti pomohlo, a vrať se k otázkám na zopakování. Začni s 24 českými kartami bez připojení nebo přidej vlastní zdroj z GitHubu, NAS přes SMB či Home Assistantu. Statistiky vyžadují připojení vlastního účtu na Home Assistantu. Rozhraní je v češtině a angličtině. Pro Android 8.0 a novější.",
+      "repository": "https://github.com/Jirkas-prog/install-knowledge-android",
+      "url": "https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.2.0/Install-Knowledge-the-APP-Android-0.2.0.apk",
+      "sha256": "fff3293468ca2dce05e8d8b44e6772fd99970a0be1ffb581bfe2a06e2089967f",
+      "packageName": "cz.jirkas.installknowledge",
+      "versionCode": 2,
+      "iconUrl": "https://raw.githubusercontent.com/Jirkas-prog/install-knowledge-android/main/store/install-knowledge-android/icon.png",
+      "screenshotUrl": "https://raw.githubusercontent.com/Jirkas-prog/install-knowledge-android/main/store/install-knowledge-android/preview.jpg",
+      "nameEn": "Install Knowledge the APP",
+      "descriptionEn": "Read short articles, mark what you knew and what helped, and revisit review questions. Start offline with 24 Czech cards or connect GitHub, an SMB share on a NAS or Home Assistant. Reading statistics require an account on your own Home Assistant server. The interface supports English and Czech. Requires Android 8.0 or later."
+    }
+  ]
+}
