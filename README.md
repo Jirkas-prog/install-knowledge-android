@@ -63,7 +63,7 @@ The server uses only the signed-in reader's retained activity on currently acces
 
 A small [content-based model](https://developers.google.com/machine-learning/recommendation/content-based/basics) uses topics, folders, skills, concepts and tags. Logistic regression updates one example at a time in fixed order, following the [single-example gradient update](https://developers.google.com/machine-learning/crash-course/linear-regression/hyperparameters). A separate rule uses the **latest three self-assessed recall attempts per card**, newest first, in place of the thumb's familiarity signal. A missed question can bring forward a card covering a prerequisite. Reading time and touch duration have no effect on ranking. No recommendation accuracy or probability of mastery has been established.
 
-Unseen cards come first. The first 60 positions balance folders and reduce repetition, even without any reader history. Every fourth position favours less represented subjects when available. This [re-ranking step](https://developers.google.com/machine-learning/recommendation/dnn/re-ranking) can change the initial order. For the phone's starter, GitHub and NAS collections, **For me** still uses local rules based on ratings, favourites and unread cards. Connecting analytics alone does not apply the server model to those collections.
+Unseen cards come first. When another accessible card teaches a prerequisite, the server can put that foundation earlier. For example, the starter card on inflation explains the percentage base used in the false alarm question. This preference never locks a card. The first 60 positions balance folders and reduce repetition, even without any reader history. Every fourth position favours less represented subjects when available. This [re-ranking step](https://developers.google.com/machine-learning/recommendation/dnn/re-ranking) can change the initial order. For the phone's starter, GitHub and NAS collections, **For me** still uses local rules based on ratings, favourites and unread cards. Connecting analytics alone does not apply the server model to those collections.
 
 ## Reading data and privacy
 
@@ -99,6 +99,8 @@ An optional `learning` object adds study information. Here is a fragment for an 
 ```
 
 If supplied, `learning` requires exactly these five fields. Choose an integer `level` from 1 to 3 and a `skill` from `interpret`, `calculate`, `diagnose`, `compare`, `explain` or `design`. Use 1–3 concepts, 0–3 prerequisites and 0–4 aliases. Use empty arrays for unused lists. Each label is printable text of 1–48 characters. Avoid duplicates in a list and keep concepts separate from their own prerequisites. Reuse the same term across cards when one teaches what another requires. Following the distinction between [preferred and alternative labels in the W3C SKOS Primer](https://www.w3.org/TR/skos-primer/), aliases support search only. The companion generates recommendation reasons.
+
+Run `python content/audit.py` for the stricter checks used for the curated set. It reports shared vocabulary, missing connections, learning sequences and circular prerequisites. The four-to-six tag limit and advanced RF requirement are editorial choices for this collection. Use `content/validate.py` to check a general feed.
 
 ## Build and test on Windows
 
