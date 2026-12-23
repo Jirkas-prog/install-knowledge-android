@@ -866,7 +866,7 @@ function settings(){
  <h3>${t('analytics')}</h3>${accountPanel(true)}${legacyPanel()}
 
  <h3>${t('lang')}</h3><div class="seg">${['cs','en'].map(l=>btn('lang:'+l,l==='cs'?'Čeština':'English',lang===l?'chosen':'','aria-pressed="'+(lang===l)+'"')).join('')}</div>
- <small class="version">Install Knowledge the APP · Android 0.7.1</small></div>`;
+ <small class="version">Install Knowledge the APP · Android 0.7.2</small></div>`;
 }
 function form(type,only=false){
  connectType=type;analyticsOnly=only;

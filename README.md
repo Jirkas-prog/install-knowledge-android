@@ -2,13 +2,13 @@
 
 Read short, sourced articles on Android, flag what was new or useful, and test what you remember. The offline starter collection includes 33 Czech cards across 18 subjects, including 8 on advanced radio frequency engineering. Switch the interface between English and Czech in **Settings**. Articles stay in their original language.
 
-[Download the Android 0.7.1 APK](https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.7.1/Install-Knowledge-the-APP-Android-0.7.1.apk) · [Release notes](https://github.com/Jirkas-prog/install-knowledge-android/releases/tag/v0.7.1) · [Home Assistant companion 1.7.0](https://github.com/Jirkas-prog/home-assistant-addons/tree/main/install_knowledge)
+[Download the Android 0.7.2 APK](https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.7.2/Install-Knowledge-the-APP-Android-0.7.2.apk) · [Release notes](https://github.com/Jirkas-prog/install-knowledge-android/releases/tag/v0.7.2) · [Home Assistant companion 1.7.1](https://github.com/Jirkas-prog/home-assistant-addons/tree/main/install_knowledge)
 
 ![Install Knowledge on Android with reading recommendations and the Feed tab](store/install-knowledge-android/preview.jpg)
 
 ## Read in a web browser
 
-Open **Read with Home Assistant** in companion 1.7.0 if your account is linked. With a personal reader token, choose **Open my dashboard → Read** over HTTPS. Both routes open the same **Read** home page as on Android. Use a touchscreen, mouse wheel or arrow keys. Wait for **Saved** before closing. The browser rebuilds reactions, review dates and the last available card from retained account history. [Setup and privacy](https://github.com/Jirkas-prog/home-assistant-addons/blob/main/install_knowledge/DOCS.md) · [Web reader preview](https://raw.githubusercontent.com/Jirkas-prog/home-assistant-addons/main/docs/catalog/images/install_knowledge.png)
+Open **Read with Home Assistant** in companion 1.7.1 if your account is linked. With a personal reader token, choose **Open my dashboard → Read** over HTTPS. Both routes open the same **Read** home page as on Android. Use a touchscreen, mouse wheel or arrow keys. Wait for **Saved** before closing. The browser rebuilds reactions, review dates and the last available card from retained account history. [Setup and privacy](https://github.com/Jirkas-prog/home-assistant-addons/blob/main/install_knowledge/DOCS.md) · [Web reader preview](https://raw.githubusercontent.com/Jirkas-prog/home-assistant-addons/main/docs/catalog/images/install_knowledge.png)
 
 ## Choose a section or open the full feed
 
@@ -18,16 +18,16 @@ Open **Read with Home Assistant** in companion 1.7.0 if your account is linked. 
 
 ## Install or update
 
-1. Use an Android 8.0 or newer phone or tablet with an up-to-date Android System WebView. Use the signed universal `Install-Knowledge-the-APP-Android-0.7.1.apk` file.
+1. Use an Android 8.0 or newer phone or tablet with an up-to-date Android System WebView. Use the signed universal `Install-Knowledge-the-APP-Android-0.7.2.apk` file.
 2. Open the APK and confirm installation in Android. If Android asks, allow installs for the app opening this file. You can revoke that permission afterwards.
 3. Start reading offline without an account. For updates, install the new APK over the existing app. Android requires the same package (`cz.jirkas.installknowledge`) and signing identity to preserve your data.
 
-**Updating to 0.7.1** (`versionCode` 9) preserves your saved source, ratings, favourites and review dates when installed over the existing app. The Android reader can still connect to companion 1.4.1. Use 1.7.0 for the same home page and feed in a web browser.
+**Updating to 0.7.2** (`versionCode` 10) preserves your saved source, ratings, favourites and review dates when installed over the existing app. The Android reader can still connect to companion 1.4.1. Use 1.7.1 for the same home page and feed in a web browser.
 
 ## Try a short session offline
 
 1. Open **Library → All** or **For me** with no topic or search filter. Tap **Picked for you** to start a **Quick read** of up to five cards. The first set starts with the oldest due review if you have one, then favours unread suggestions. **Another set** favours cards outside your recent sets.
-2. Tap **Read more**, try to answer the question from memory, then tap **Show answer**. Choose **I remembered** or **I forgot** to schedule a review. You can continue straight to the next card or return to the current one.
+2. Tap **Read more**, try to answer the question from memory, then tap **Show answer**. Compare your answer with the explanation. Choose **I got it right** or **I got it wrong** to schedule a review. You assess the answer yourself. You can continue straight to the next card or return to the current one.
 3. Open **Insights → On this phone** to see how many cards you opened, rated with a thumb or saved with a heart in the current collection. Each card counts once per category. Tap **Review now** when cards are due. Otherwise, the next scheduled date appears if you have one. All of this works without an account.
 
 ## Read and review

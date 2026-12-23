@@ -66,6 +66,23 @@ async function main(){
    page.setDefaultTimeout(3800);
    const button=k=>page.locator('[data-act="'+k+'"]');
    const click=async k=>{await button(k).click();if(['next','prev','afterGrade'].includes(k))await page.waitForFunction(()=>!motion)};
+   async function gradeAnswer(locale,result){
+     await click('answer');
+     const buttons=page.locator('#solution button[data-act^="grade:"]');
+     await buttons.first().scrollIntoViewIfNeeded();
+     const labels=locale==='cs'?['Neuhodl jsem','Uhodl jsem']:['I got it wrong','I got it right'];
+     assert.deepEqual(await buttons.allTextContents(),labels);
+     const [left,right]=await buttons.evaluateAll(list=>list.map(b=>{
+       const r=b.getBoundingClientRect();
+       return {act:b.dataset.act,x:r.left,y:r.top,end:r.right,fit:b.scrollWidth<=b.clientWidth+1&&
+         b.scrollHeight<=b.clientHeight+1&&r.height>=44&&r.width>=44};
+     }));
+     assert.deepEqual([left.act,right.act],['grade:no','grade:yes']);
+     assert.ok(left.fit&&right.fit&&left.x>=0&&right.end<=width&&left.end<right.x&&Math.abs(left.y-right.y)<1,
+       'The two full grading labels must fit side by side at '+width+'px in '+locale);
+     await button('grade:'+result).tap();
+     await page.locator('#dueDate[role="status"]').waitFor();
+   }
    await page.locator('#main.browse .shelfCard').first().waitFor();
    await click('page:feed');
    await page.locator('#card h1').waitFor();
@@ -136,7 +153,7 @@ async function main(){
    assert.equal(await page.locator('.learning dl svg').count(),0);
    assert.deepEqual(await overflows(),[]);
    await page.locator('.learning summary').click();
-   await click('answer');await click('grade:yes');
+   await gradeAnswer('cs','yes');
    assert.equal(await page.evaluate(()=>Object.values(saved)[0].level),1);
    assert.equal(await pressed('rate:kp'),'true');
    assert.equal(await page.locator('#dueDate').getAttribute('role'),'status');
@@ -149,7 +166,7 @@ async function main(){
    await click('next');await click('detail');
    assert.equal(await page.locator('.learning, .reason').count(),0,'Legacy articles work with no metadata');
    assert.equal(await page.locator('.question').count(),1);
-   await click('answer');await click('grade:no');await click('returnCard');await click('prev');
+   await gradeAnswer('cs','no');await click('returnCard');await click('prev');
    await click('topics');await click('topic:1');
    assert.equal(await page.evaluate(()=>deck.length),8);
    await click('page:library');await click('filter:saved');assert.equal(await page.locator('.entry').count(),1);
@@ -175,7 +192,7 @@ async function main(){
    assert.equal(await page.locator('.entry b').textContent(),feed.articles[0].title);
    await click('open:0');await click('page:settings');await click('lang:en');
    assert.equal(await page.locator('h1').innerText(),'Settings');
-   assert.match(await page.locator('.version').textContent(),/0\.7\.1/);
+   assert.match(await page.locator('.version').textContent(),/0\.7\.2/);
    assert.equal(await pressed('theme:system'),'true');
    assert.equal(await pressed('size:normal'),'true');
    await click('connect');
@@ -202,11 +219,11 @@ async function main(){
      assert.match(await button('reviewNow').innerText(),/Review now · 2/);
      await click('reviewNow');
      assert.equal(await page.locator('#sheet.quiz .question p').textContent(),feed.articles[0].question);
-     await click('answer');await click('grade:yes');
+     await gradeAnswer('en','yes');
      assert.equal(await button('afterGrade').innerText(),'Next question');
      await click('afterGrade');
      assert.equal(await page.locator('#sheet.quiz .question p').textContent(),feed.articles[1].question);
-     await click('answer');await click('grade:no');
+     await gradeAnswer('en','no');
      assert.equal(await button('afterGrade').innerText(),'Finish review');
      await click('afterGrade');
      assert.match(await page.locator('.empty p').innerText(),/Next review/);
@@ -339,6 +356,25 @@ async function main(){
      await page.mouse.move(box.x+90,box.y+55);await page.mouse.up();
      assert.equal(await page.evaluate(()=>pos),1);
      assert.ok(await page.evaluate(()=>events.some(e=>e.kind==='hold'&&e.tag==='next'&&e.held>=350)));
+   }
+   if(width===320){
+     // Exercise both physical buttons with analytics enabled on our smallest phone.
+     for(const locale of ['cs','en']){
+       await click('page:settings');await click('lang:'+locale);await click('size:extra');await click('page:feed');
+       for(const result of ['no','yes']){
+         const id=await page.evaluate(()=>{
+           pos=deck.findIndex(a=>!marks[a.id]?.due);renderCard();return current().id;
+         });
+         const start=await page.evaluate(()=>events.length);
+         await click('quiz');await gradeAnswer(locale,result);
+         const stored=await page.evaluate(({id,start})=>({
+           level:saved[id].level,scheduled:saved[id].due>Date.now(),
+           log:events.slice(start).filter(e=>e.kind==='recall').map(e=>[e.id,e.tag])
+         }),{id,start});
+         assert.deepEqual(stored,{level:result==='yes'?1:0,scheduled:true,log:[[id,result]]});
+         await click('returnCard');
+       }
+     }
    }
    // Render every metadata variant at each screen size. No requests leave the local mock.
    for(const locale of ['cs','en']){
