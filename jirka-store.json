@@ -5,18 +5,18 @@
       "id": "install-knowledge-android",
       "name": "Install Knowledge the APP",
       "category": "android",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "kind": "apk",
-      "description": "Čti po pěti kartách, přepni na tmavý režim a nastav si velikost písma. Hodnoť přímo v článku a procvičuj otázky i bez připojení. Podporuje GitHub, NAS a Home Assistant. Pro Android 8 a novější.",
+      "description": "Čti ve Studiu, na Pracovním stole nebo v Doku. Vyhledávej v knihovně a otevři otázku přímo z karty. Podporuje GitHub, NAS a Home Assistant. Pro Android 8 a novější.",
       "repository": "https://github.com/Jirkas-prog/install-knowledge-android",
-      "url": "https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.4.0/Install-Knowledge-the-APP-Android-0.4.0.apk",
-      "sha256": "0eaf79c69881fbd5045004db6c114acb64e56315c7ee4e38217ada8d555369f7",
+      "url": "https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.5.0/Install-Knowledge-the-APP-Android-0.5.0.apk",
+      "sha256": "4c1c478452edc06dd99f08ae133e294ea4e416a904f3cede74fb8124567577a2",
       "packageName": "cz.jirkas.installknowledge",
-      "versionCode": 4,
+      "versionCode": 5,
       "iconUrl": "https://raw.githubusercontent.com/Jirkas-prog/install-knowledge-android/main/store/install-knowledge-android/icon.png",
       "screenshotUrl": "https://raw.githubusercontent.com/Jirkas-prog/install-knowledge-android/main/store/install-knowledge-android/preview.jpg",
       "nameEn": "Install Knowledge the APP",
-      "descriptionEn": "Read five cards at a time, choose dark mode and adjust text size. Rate articles while reading and review questions offline. Supports GitHub, a NAS and Home Assistant. For Android 8 and later."
+      "descriptionEn": "Choose Studio, Desk or Dock. Search the library and open a quiz directly from a card. Supports GitHub, a NAS and Home Assistant. Requires Android 8 or later."
     }
   ]
 }
