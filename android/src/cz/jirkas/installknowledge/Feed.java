@@ -53,19 +53,73 @@ final class Feed {
     private static boolean integer(Object value, int min, int max) {
         return value instanceof Integer && (int)value >= min && (int)value <= max;
     }
-    static boolean settings(JSONObject s, boolean server) {
-        if (s == null || s.length() != 6 || !(s.opt("learning") instanceof Boolean)
-                || !(s.opt("keepFavorites") instanceof Boolean) || !integer(s.opt("interval"), 1, 50)
-                || !integer(s.opt("limit"), 0, 100) || !(s.opt("time") instanceof String)
-                || !s.optString("time").matches("(?:[01][0-9]|2[0-3]):[0-5][0-9]")) return false;
+    private static boolean groupId(String id, boolean server) {
+        if (server) return id.matches("[a-z0-9][a-z0-9_-]{0,47}");
+        return id.length() > 2 && id.length() <= 70 && (id.startsWith("f:") || id.startsWith("t:"))
+                && !id.substring(2).trim().isEmpty() && id.indexOf('\0') == -1;
+    }
+    private static boolean selections(JSONObject s, boolean server) {
+        if (!(s.opt("learning") instanceof Boolean) || !(s.opt("keepFavorites") instanceof Boolean)
+                || !integer(s.opt("interval"), 1, 50) || !integer(s.opt("limit"), 0, 100)) return false;
         JSONObject roles=s.optJSONObject("roles");
         if (roles==null || roles.length()>1000) return false;
         java.util.Iterator<String> names=roles.keys();
         while (names.hasNext()) {
             String id=names.next();
-            if (server ? !id.matches("[a-z0-9][a-z0-9_-]{0,47}")
-                    : id.length()>70 || !(id.startsWith("f:") || id.startsWith("t:"))) return false;
-            if (!(roles.opt(id) instanceof String) || !roles.optString(id).matches("fun|study|off")) return false;
+            if (!groupId(id,server) || !(roles.opt(id) instanceof String)
+                    || !roles.optString(id).matches("fun|study|off")) return false;
+        }
+        return true;
+    }
+    // Existing servers know the six basic settings. New ones also accept the reader's
+    // profile collection on save and return it alongside settings for older phones.
+    static boolean settings(JSONObject s, boolean server) {
+        return s!=null && s.length()==(s.has("mix")?7:6) && selections(s,server)
+                && s.opt("time") instanceof String
+                && s.optString("time").matches("(?:[01][0-9]|2[0-3]):[0-5][0-9]")
+                && (!s.has("mix") || mix(s.optJSONObject("mix"),server));
+    }
+    private static boolean mix(JSONObject value, boolean server) {
+        if (value==null || value.length()!=3 || !(value.opt("active") instanceof String)) return false;
+        JSONArray list=value.optJSONArray("profiles");
+        JSONObject snoozed=value.optJSONObject("snoozed");
+        if (list==null || list.length()<1 || list.length()>12 || snoozed==null || snoozed.length()>100) return false;
+        HashSet<String> ids=new HashSet<>(), names=new HashSet<>();
+        for (int i=0;i<list.length();i++) {
+            JSONObject p=list.optJSONObject(i);
+            if (p==null || p.length()!=10 || !selections(p,server)
+                    || !(p.opt("weighted") instanceof Boolean) || !(p.opt("name") instanceof String)
+                    || !(p.opt("id") instanceof String)) return false;
+            String id=p.optString("id"), name=p.optString("name");
+            if (!id.matches("[a-z0-9][a-z0-9_-]{0,31}") || !ids.add(id)
+                    || name.length()>40
+                    || name.matches("(?s).*[\\p{Cc}\\p{Cf}\\p{Cs}\\p{Zl}\\p{Zp}].*")) return false;
+            String normalized=java.text.Normalizer.normalize(name,java.text.Normalizer.Form.NFKC)
+                    .trim().toLowerCase(Locale.ROOT).replaceAll("\\s+"," ");
+            if (normalized.isEmpty() != id.equals("default") || normalized.equals("default")
+                    || normalized.equals("výchozí") || !names.add(normalized)) return false;
+            JSONObject weights=p.optJSONObject("weights");
+            JSONArray pins=p.optJSONArray("pins");
+            if (weights==null || weights.length()>1000 || pins==null || pins.length()>8) return false;
+            java.util.Iterator<String> keys=weights.keys();
+            while(keys.hasNext()) {
+                String key=keys.next();
+                if(!groupId(key,server) || !integer(weights.opt(key),0,100)) return false;
+            }
+            HashSet<String> unique=new HashSet<>();
+            for(int n=0;n<pins.length();n++) {
+                Object pin=pins.opt(n);
+                if(!(pin instanceof String) || !groupId((String)pin,server) || !unique.add((String)pin)) return false;
+            }
+        }
+        if (!ids.contains("default") || !ids.contains(value.optString("active"))) return false;
+        java.util.Iterator<String> topics=snoozed.keys();
+        while(topics.hasNext()) {
+            String topic=topics.next();
+            Object expires=snoozed.opt(topic);
+            if (topic.trim().isEmpty() || topic.length()>64 || topic.indexOf('\0')!=-1
+                    || !(expires instanceof Long || expires instanceof Integer)
+                    || ((Number)expires).longValue()<=0 || ((Number)expires).longValue()>8640000000000000L) return false;
         }
         return true;
     }
@@ -108,6 +162,15 @@ final class Feed {
             JSONObject plan=root.getJSONObject("personalization");
             require(settings(plan.optJSONObject("settings"),true));
             require(plan.optJSONArray("folders")!=null && plan.optJSONObject("counts")!=null);
+            if (plan.has("mix")) require(mix(plan.optJSONObject("mix"),true));
+            if (plan.has("answers")) {
+                JSONObject answers=plan.getJSONObject("answers");
+                java.util.Iterator<String> keys=answers.keys();
+                while(keys.hasNext()) {
+                    String key=keys.next();
+                    require(ids.contains(key) && ("yes".equals(answers.opt(key)) || "no".equals(answers.opt(key))));
+                }
+            }
             JSONArray order=plan.getJSONArray("order");
             // A missing list on a legacy server is different from an intentionally empty list.
             require(order.length()<=ids.size());

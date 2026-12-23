@@ -40,7 +40,44 @@ public final class FeedSourceTest {
                 .put("time","08:15").put("keepFavorites",false)
                 .put("roles",new JSONObject().put("rf","study").put("svet","fun").put("hidden","off"));
     }
+    private static JSONObject mix() throws Exception {
+        JSONObject base=plan();
+        base.remove("time");
+        base.put("id","default").put("name","").put("weighted",false)
+                .put("pins",new JSONArray()).put("weights",new JSONObject());
+        JSONObject study=new JSONObject(base.toString()).put("id","study").put("name","Před zkouškou")
+                .put("pins",new JSONArray().put("rf").put("svet")).put("weighted",true)
+                .put("weights",new JSONObject().put("rf",70).put("svet",30).put("hidden",0));
+        return new JSONObject().put("active","study").put("profiles",new JSONArray().put(base).put(study))
+                .put("snoozed",new JSONObject().put("České téma",System.currentTimeMillis()+7*86400000L));
+    }
+    private static void profiles() throws Exception {
+        check(Feed.settings(plan().put("mix",mix()),true));
+        check(!Feed.settings(plan().put("mix",mix().put("active","unknown")),true));
+        check(!Feed.settings(plan().put("mix",mix().put("snoozed",new JSONObject().put("RF","never"))),true));
+        for (Object[] bad:new Object[][]{{"weights",new JSONObject().put("rf",-1)},
+                {"weights",new JSONObject().put("rf",101)},{"weights",new JSONObject().put("rf",8.5)},
+                {"weights",new JSONObject().put("rf","10")},{"weights",new JSONObject().put("x/y",20)},
+                {"pins",new JSONArray().put("rf").put("rf")},{"pins",new JSONArray().put("t:Test")},
+                {"name","DEFAULT"},{"name","Výchozí"},{"id","default"},{"id","x/y"},{"weighted","false"},{"limit",101},{"interval",0},
+                {"name","  "},{"name","n".repeat(41)},{"name","A\nB"},{"extra",1}}) {
+            JSONObject m=mix();
+            m.getJSONArray("profiles").getJSONObject(1).put((String)bad[0],bad[1]);
+            check(!Feed.settings(plan().put("mix",m),true));
+        }
+        JSONObject renamed=mix();
+        renamed.getJSONArray("profiles").getJSONObject(0).put("name","Renamed");
+        check(!Feed.settings(plan().put("mix",renamed),true));
+        JSONObject local=mix();
+        JSONObject roles=new JSONObject().put("t:Český jazyk","fun").put("f:rf","study");
+        for (int i=0;i<2;i++) local.getJSONArray("profiles").getJSONObject(i).put("roles",roles)
+                .put("weights",new JSONObject().put("t:Český jazyk",90).put("f:rf",10))
+                .put("pins",new JSONArray().put("t:Český jazyk"));
+        check(Feed.settings(plan().put("roles",roles).put("mix",local),false));
+        check(!Feed.settings(plan().put("mix",local),true));
+    }
     private static void plans(JSONObject sample) throws Exception {
+        profiles();
         JSONObject p=plan();
         check(Feed.settings(p,true));
         for(Object[] bad:new Object[][]{{"learning",0},{"keepFavorites","true"},{"limit",-1},
@@ -57,7 +94,12 @@ public final class FeedSourceTest {
         feed.getJSONArray("articles").put(card);
         Feed.check(feed.toString(),true);
         prefs.getJSONArray("order").put(card.getString("id"));
+        prefs.put("mix",mix()).put("answers",new JSONObject().put(card.getString("id"),"yes"));
         Feed.check(feed.toString(),true);
+        prefs.put("answers",new JSONObject().put("unknown","no"));
+        try {Feed.check(feed.toString(),true);throw new AssertionError("Unknown answer card");}
+        catch(IllegalArgumentException expected) {}
+        prefs.remove("answers");
         prefs.getJSONArray("order").put(card.getString("id"));
         try {Feed.check(feed.toString(),true);throw new AssertionError("Duplicate plan ID");}
         catch(IllegalArgumentException expected) {}
@@ -262,6 +304,9 @@ public final class FeedSourceTest {
             check(FeedSource.analytics(config,clientKey,"POST",preferences,body).getJSONObject("settings").getInt("limit")==2);
             check(received.get().equals("POST " + preferences + " " + body));
             check(FeedSource.analytics(config,clientKey,"GET",preferences,null).getJSONObject("settings").getBoolean("learning"));
+            JSONObject extended=new JSONObject().put("settings",plan().put("mix",mix()));
+            FeedSource.analytics(config,clientKey,"POST",preferences,extended);
+            check(received.get().equals("POST " + preferences + " " + extended));
             response.set("{\"ok\":true}");
             fails("AUTH", () -> FeedSource.analytics(c, "0".repeat(64), "GET", summary, null));
             int feedsBeforeRedirect = hits.get(), analyticsBeforeRedirect = analyticsHits.get();

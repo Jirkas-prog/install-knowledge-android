@@ -2,7 +2,7 @@
 
 Read short, sourced articles on Android, flag what was new or useful, and test what you remember. The offline starter collection includes 33 Czech cards across 18 subjects, including 8 on advanced radio frequency engineering. Switch the interface between English and Czech in **Settings**. Articles stay in their original language.
 
-[Download the Android 0.10.1 APK](https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.10.1/Install-Knowledge-the-APP-Android-0.10.1.apk) · [Release notes](https://github.com/Jirkas-prog/install-knowledge-android/releases/tag/v0.10.1) · [Home Assistant companion 1.10.1](https://github.com/Jirkas-prog/home-assistant-addons/tree/main/install_knowledge)
+[Download the Android 0.11.0 APK](https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.11.0/Install-Knowledge-the-APP-Android-0.11.0.apk) · [Release notes](https://github.com/Jirkas-prog/install-knowledge-android/releases/tag/v0.11.0) · [Home Assistant companion 1.11.0](https://github.com/Jirkas-prog/home-assistant-addons/tree/main/install_knowledge)
 
 ![Install Knowledge on Android with reading recommendations and the Feed tab](store/install-knowledge-android/preview.jpg)
 
@@ -11,6 +11,16 @@ Read short, sourced articles on Android, flag what was new or useful, and test w
 Tap the folder icon in Read, Feed or Library. Open a folder to read just its cards, including folders excluded from automatic suggestions. Use the role controls to choose reading, study or exclusion. Search for several folders and apply one choice to the visible results. Review or undo your changes before saving. Study cards enter the feed when learning is enabled.
 
 Use the pencil to set a personal name on this phone for the current source and account. A personal name takes precedence over the shared name from Studio. Clear it to go back to the shared name. These choices do not rename a source file or change other readers’ permissions.
+
+## Reading profiles, weights and progress
+
+1. In Android, go to **Feed → Folders → Profiles → Create from selection**. Name the copy, for example “Exam prep”. Keep up to 12 profiles including Default. Each remembers its own selection, pins, learning preferences and view limit. Save and switch profiles above the feed.
+2. In **Selection**, choose **By weight**. Type a value from 0 to 100 or use the slider. The percentage shows the relative share. Weights of 4, 3, 2 and 1 give the same distribution as 40, 30, 20 and 10. With enough eligible cards, the first ten include four, three, two and one respectively. Other folders take over as each runs out. A weight of zero excludes the folder from suggestions. Study folders participate only with learning on. Select **Intervals** for a fixed number of articles between lessons.
+3. Pin up to eight folders above the feed. A pin opens a folder manually, even if skipped. It leaves the automatic selection unchanged.
+4. In **Topics**, pause a topic for 7 or 30 days or resume it early. Pauses and the daily refresh time apply across a reader’s profiles for that source. Paused topics remain available in the library.
+5. In **Progress**, see unopened cards and quiz accuracy by folder. Each answered card counts once, using its latest answer on this device. If missing, the reader uses the last answer recorded by Home Assistant in the past 90 days.
+
+When reading from Home Assistant, save profiles to the reader account. Refresh the phone after changes in Studio. With other sources, preferences stay on the phone.
 
 ## Feed and learning
 
@@ -32,11 +42,11 @@ With Home Assistant as the source, the server prepares a separate order for each
 
 ## Install or update
 
-1. Use an Android 8.0 or newer phone or tablet with an up-to-date Android System WebView. Use the signed universal `Install-Knowledge-the-APP-Android-0.10.1.apk` file.
+1. Use an Android 8.0 or newer phone or tablet with an up-to-date Android System WebView. Use the signed universal `Install-Knowledge-the-APP-Android-0.11.0.apk` file.
 2. Open the APK and confirm installation in Android. If Android asks, allow installs for the app opening this file. You can revoke that permission afterwards.
 3. Start reading offline without an account. For updates, install the new APK over the existing app. Android requires the same package (`cz.jirkas.installknowledge`) and signing identity to preserve your data.
 
-**Android 0.10.1** (`versionCode` 14) works with existing accounts. Update Studio to 1.10.1 to manage shared names.
+**Android 0.11.0** (`versionCode` 15) works with existing accounts. Update Studio to 1.11.0 to sync profiles and weights.
 
 ## Try a short session offline
 

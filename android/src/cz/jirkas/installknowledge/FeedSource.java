@@ -39,6 +39,7 @@ import jcifs.smb.SmbFile;
 final class FeedSource {
     static final int MAX_BYTES = 4 * 1024 * 1024;
     static final int MAX_EVENT_BYTES = 256 * 1024;
+    static final int MAX_PLAN_BYTES = 1024 * 1024;
     private static final int CONNECT_MS = 8500, READ_MS = 15000;
 
     private FeedSource() {}
@@ -307,7 +308,7 @@ final class FeedSource {
                 String json = body.toString();
                 require(json != null);
                 payload = json.getBytes(StandardCharsets.UTF_8);
-                if (payload.length > MAX_EVENT_BYTES) throw new Failure("LIMIT");
+                if (payload.length > (path.equals("/v1/preferences") ? MAX_PLAN_BYTES : MAX_EVENT_BYTES)) throw new Failure("LIMIT");
             } else {
                 require(body == null);
                 if ("GET".equals(method)) {

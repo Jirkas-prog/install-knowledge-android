@@ -22,7 +22,11 @@ function mock(){
    savePlan(s){
      const settings=JSON.parse(s);qa.writes.push(settings);
      if(!qa.error){
-       if(cfg.type==='ha')qa.feed.personalization={...qa.feed.personalization,settings,order:qa.next||[]};
+       if(cfg.type==='ha'){
+         const {mix,...base}=settings;
+         qa.feed.personalization={...qa.feed.personalization,settings:base,order:qa.next||[]};
+         if(mix)qa.feed.personalization.mix=mix;
+       }
        else this.pref('localPlan',settings);
      }
      setTimeout(()=>onPlanSaved(qa.error||''),20);
@@ -56,7 +60,9 @@ async function run(browser){
  assert.equal(await page.locator('#planInterval').isDisabled(),true);
  await click('planToggle:learning');await page.selectOption('#planInterval','2');await page.selectOption('#planLimit','1');
  await page.fill('#planTime','06:45');await saved();
- assert.deepEqual(await page.evaluate(()=>qa.writes[0]),{
+ const {mix:initialMix,...initialPlan}=await page.evaluate(()=>qa.writes[0]);
+ assert.equal(initialMix.active,'default');assert.deepEqual(initialMix.profiles[0].roles,initialPlan.roles);
+ assert.deepEqual(initialPlan,{
    learning:true,interval:2,limit:1,keepFavorites:true,time:'06:45',roles:{'f:fun':'fun','f:school':'study'}
  });
  assert.deepEqual((await mix()).map(id=>/[xy]/.test(id)?'S':'F'),['F','F','S','F','F','S','F','F']);
@@ -178,6 +184,7 @@ async function run(browser){
  await page.evaluate(()=>{qa.error='';qa.next=['a']});await click('saveFolders');
  await page.locator('#sheet').waitFor({state:'detached'});
  assert.equal(await page.evaluate(()=>qa.writes.at(-1).roles.svet),'study');
+ assert.equal(await page.evaluate(()=>Object.keys(qa.writes.at(-1)).length),6);
  assert.deepEqual(await chosen(),['a']);
  await click('folderPlan');await click('readFolder:2');
  assert.equal(await page.evaluate(()=>current().id),'c'); // explicitly skipped
@@ -200,8 +207,112 @@ async function run(browser){
  assert.equal(await page.locator('[data-act="savePlan"]').count(),0);
  await click('close');await click('page:library');
  assert.equal(await page.locator('.entry').count(),0);
+ await testProfiles(page);
  assert.deepEqual(errors,[]);
  console.log('Offline/HA settings, limits, hearts, study reveal, empty lists, checks on resume and read-only previews passed.');
+}
+async function testProfiles(page){
+ const click=k=>page.locator('[data-act="'+k+'"]').first().click();
+ const saved=async()=>{await click('saveFolders');await page.locator('#sheet').waitFor({state:'detached'})};
+ const persist=()=>page.evaluate(()=>qa.writes.at(-1));
+ const selected=()=>page.evaluate(()=>personalCards().map(c=>c.id));
+ const fit=()=>page.evaluate(()=>[...document.querySelectorAll('#sheetBody,#folderManager,#folderTabs,.folderRow,.folderHead,.weightLine,.profileRow,.topicPause,.folderProgress')].every(e=>e.scrollWidth<=e.clientWidth+2));
+ await page.evaluate(()=>{
+   tick(true);qa.cfg.invisible=false;qa.cfg.type='github';qa.cfg.paired=false;qa.cfg.metrics=false;
+   Reader.pref('localPlan',null);qa.saved={};qa.writes=[];
+   qa.feed={version:1,articles:['a','b','c','d'].flatMap((key,i)=>Array.from({length:10},(_,j)=>({
+     ...qa.templates[0],folder:key,id:key+j,topic:['Test','test','Hudba','Literatura'][i],title:key+' number '+j
+   })))};
+   page='browse';readState();render();
+ });
+ await click('folderPlan');await click('mixWeighted');
+ for(const [i,n] of [40,30,20,10].entries())await page.fill('[data-weight="'+i+'"]',String(n));
+ assert.deepEqual(await page.locator('.weightLine output').allTextContents(),['40 %','30 %','20 %','10 %']);
+ assert.ok(await fit());
+ await click('pinFolder:3');await click('folderTab:profiles');await click('newProfile');
+ await page.fill('#profileName','A\u200bB');await click('saveProfileName');
+ assert.ok(await page.locator('#profileError').innerText());
+ await page.fill('#profileName','Volný čas');await click('saveProfileName');
+ assert.ok(await fit());await saved();
+ const snapshot=await persist(),id=snapshot.mix.active;
+ assert.equal(snapshot.mix.profiles[0].weighted,false,'Save as must not overwrite the source profile');
+ assert.deepEqual(snapshot.mix.profiles[0].pins,[]);
+ assert.equal(snapshot.mix.profiles[1].weighted,true);
+ assert.deepEqual(snapshot.mix.profiles[1].pins,['f:d']);
+ const order=await selected();
+ assert.deepEqual(['a','b','c','d'].map(c=>order.slice(0,10).filter(x=>x.startsWith(c)).length),[4,3,2,1]);
+ assert.equal(order.length,40);assert.equal(new Set(order).size,40);
+ const lexical=await page.evaluate(()=>mixLocal(data).map(a=>a.id));
+ for(const letter of ['a','b','c','d'])assert.deepEqual(lexical.filter(id=>id.startsWith(letter)),Array.from({length:10},(_,i)=>letter+i));
+ await click('page:feed');const start=await page.evaluate(()=>current().id);
+ await click('folderPlan');await click('folderRole:3.off');await saved();
+ assert.equal(await page.evaluate(()=>current().id),start);
+ assert.ok(!(await selected()).some(x=>x.startsWith('d')));
+ await click('openPin:0');assert.equal(await page.evaluate(()=>current().id),'d0');
+ await click('backShelf');assert.equal(await page.evaluate(()=>current().id),start);
+ await page.selectOption('#quickProfile','default');await page.locator('#sheet').waitFor({state:'detached'});
+ assert.equal((await persist()).roles['f:d'],'fun');
+ assert.equal(await page.locator('#feedQuick .openPin').count(),0);
+ await page.selectOption('#quickProfile',id);await page.locator('#sheet').waitFor({state:'detached'});
+ assert.equal((await persist()).roles['f:d'],'off');
+ await click('folderPlan');await click('folderTab:profiles');await click('renameProfile:1');
+ await page.fill('#profileName','Na zkoušku');await click('saveProfileName');await click('folderTab:folders');await saved();
+ assert.equal((await persist()).mix.profiles[1].name,'Na zkoušku');
+ await click('page:settings');await click('editPlan');assert.equal(await page.locator('#planInterval').isDisabled(),true);
+ await page.selectOption('#planLimit','50');await page.fill('#planTime','08:45');await click('savePlan');
+ await page.locator('#sheet').waitFor({state:'detached'});
+ const amended=await persist();
+ assert.equal(amended.mix.profiles[1].limit,50);assert.equal(amended.mix.profiles[0].limit,0);
+ assert.equal(amended.time,'08:45');assert.ok(amended.mix.profiles.every(p=>!('time' in p)));
+ assert.deepEqual(amended.mix.profiles[1].weights,snapshot.mix.profiles[1].weights);
+ assert.deepEqual(amended.mix.profiles[1].pins,['f:d']);
+ await click('page:feed');await click('folderPlan');await click('folderTab:topics');await click('snooze:0.7');
+ assert.ok(await fit());await click('folderTab:progress');assert.ok(await fit());await saved();
+ const one=await persist();assert.ok(Math.abs(one.mix.snoozed.Test-Date.now()-7*86400000)<60000);
+ assert.ok(!(await selected()).some(x=>x.startsWith('a')));
+ assert.ok((await selected()).some(x=>x.startsWith('b')),'Case is significant for topic pauses');
+ const topic=await page.evaluate(()=>current().topic);
+ await click('detail');await click('snoozeCurrent:30');await page.locator('#sheet').waitFor({state:'detached'});
+ assert.notEqual(await page.evaluate(()=>current()?.topic),topic);
+ assert.ok(Math.abs((await persist()).mix.snoozed[topic]-Date.now()-30*86400000)<60000);
+ await click('folderPlan');await click('folderTab:topics');await click('snooze:0.0');await saved();
+ assert.ok((await selected()).some(x=>x.startsWith('a')));
+ await page.evaluate(()=>{plan.mix.snoozed.Test=Date.now()-1});
+ assert.ok((await selected()).some(x=>x.startsWith('a')));
+ await click('folderPlan');
+ for(const i of [0,1,2])await page.fill('[data-weight="'+i+'"]','0');
+ await saved();assert.deepEqual(await selected(),[]);
+ assert.match(await page.locator('.planEmpty').innerText(),/kladnou váhou/);
+ await click('openPin:0');assert.ok(await page.locator('#cardTitle').isVisible());await click('backShelf');
+ await click('folderPlan');await click('folderTab:profiles');await click('deleteProfile:1');await click('confirmDeleteProfile');await saved();
+ assert.equal((await persist()).mix.active,'default');assert.equal((await persist()).mix.profiles.length,1);
+ assert.equal(await page.locator('#quickProfile').count(),0);
+ // Server order and per-card answers stay authoritative, unless there is a local answer.
+ await page.evaluate(()=>{
+   tick(true);Reader.pref('lang','en');Object.assign(qa.cfg,{type:'ha',custom:true,paired:true,lang:'en'});
+   qa.saved={a0:{seen:true,due:123,level:0},a2:{seen:true,due:234,level:2}};
+   const settings={learning:false,interval:3,limit:0,keepFavorites:true,time:'03:00',roles:{a:'fun',b:'fun',c:'fun',d:'off'}};
+   const {time,...base}=settings;
+   const mix={active:'default',profiles:[{id:'default',name:'',weighted:true,weights:{a:60,b:30,c:10},pins:['d'],...base}],snoozed:{}};
+   qa.feed.personalization={settings,mix,folders:['a','b','c','d'].map(id=>({id,name:id,kind:'fun',parent:''})),
+     counts:{a0:2,a1:1},answers:{a0:'yes',a1:'yes'},order:['b7','c1','a0']};
+   qa.next=['c1','a0','b7'];page='browse';readState();render();
+ });
+ assert.deepEqual(await selected(),['b7','c1','a0']);
+ await click('folderPlan');await click('folderTab:progress');const first=page.locator('.folderProgress').first();
+ assert.match(await first.innerText(),/7 \/ 10/);assert.match(await first.innerText(),/67%/);
+ assert.match(await first.innerText(),/2 of 3 correct/);
+ await click('folderTab:folders');await page.fill('[data-weight="0"]','40');
+ await click('folderTab:topics');await page.evaluate(()=>qa.error='LIMIT');await click('saveFolders');
+ await page.locator('#planError').filter({hasText:'Could not confirm'}).waitFor();
+ assert.deepEqual(await selected(),['b7','c1','a0']);
+ await page.evaluate(()=>qa.error='');await saved();
+ assert.deepEqual(await selected(),['c1','a0','b7']);
+ await page.evaluate(()=>{qa.cfg.invisible=true;readState();render()});
+ await click('folderPlan');await click('folderTab:profiles');assert.equal(await page.locator('[data-act="newProfile"]').count(),0);
+ await click('folderTab:topics');assert.equal(await page.locator('.pauseButtons').count(),0);
+ await click('close');
+ console.log('Profiles, weighted mix, pins, topic pauses, per-card answer counts and error recovery passed.');
 }
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.QA_CHROME||undefined});

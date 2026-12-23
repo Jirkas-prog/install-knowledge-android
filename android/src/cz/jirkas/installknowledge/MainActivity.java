@@ -438,7 +438,10 @@ public final class MainActivity extends Activity {
             IO.execute(()->{
                 String error="CONFIG";
                 try {
-                    if(raw==null || raw.length()>196608) throw new IOException("CONFIG");
+                    if(raw==null) throw new IOException("CONFIG");
+                    if(raw.length()>FeedSource.MAX_PLAN_BYTES ||
+                            raw.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>FeedSource.MAX_PLAN_BYTES)
+                        throw new IOException("LIMIT");
                     JSONTokener tok=new JSONTokener(raw);
                     JSONObject settings=new JSONObject(tok);
                     if(tok.nextClean()!=0 || !Feed.settings(settings,server)) throw new IOException("CONFIG");
