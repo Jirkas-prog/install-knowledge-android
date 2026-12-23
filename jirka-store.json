@@ -5,18 +5,18 @@
       "id": "install-knowledge-android",
       "name": "Install Knowledge the APP",
       "category": "android",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "kind": "apk",
-      "description": "Čti krátké články, označ, co už znáš a co ti pomohlo, a vrať se k otázkám na zopakování. Začni s 24 českými kartami bez připojení nebo přidej vlastní zdroj z GitHubu, NAS přes SMB či Home Assistantu. Statistiky vyžadují připojení vlastního účtu na Home Assistantu. Rozhraní je v češtině a angličtině. Pro Android 8.0 a novější.",
+      "description": "Čti 24 českých karet i vlastní články z GitHubu, NAS nebo Home Assistantu. Vyhledávej podle pojmů, zkratek a anglických názvů. S doplňkem 1.2.0 uvidíš i důvod doporučení. České a anglické rozhraní pro Android 8 a novější.",
       "repository": "https://github.com/Jirkas-prog/install-knowledge-android",
-      "url": "https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.2.0/Install-Knowledge-the-APP-Android-0.2.0.apk",
-      "sha256": "fff3293468ca2dce05e8d8b44e6772fd99970a0be1ffb581bfe2a06e2089967f",
+      "url": "https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.3.0/Install-Knowledge-the-APP-Android-0.3.0.apk",
+      "sha256": "f65c67029dd454513824dc7095970ae672fb55a4cdabf86603d603f907352344",
       "packageName": "cz.jirkas.installknowledge",
-      "versionCode": 2,
+      "versionCode": 3,
       "iconUrl": "https://raw.githubusercontent.com/Jirkas-prog/install-knowledge-android/main/store/install-knowledge-android/icon.png",
       "screenshotUrl": "https://raw.githubusercontent.com/Jirkas-prog/install-knowledge-android/main/store/install-knowledge-android/preview.jpg",
       "nameEn": "Install Knowledge the APP",
-      "descriptionEn": "Read short articles, mark what you knew and what helped, and revisit review questions. Start offline with 24 Czech cards or connect GitHub, an SMB share on a NAS or Home Assistant. Reading statistics require an account on your own Home Assistant server. The interface supports English and Czech. Requires Android 8.0 or later."
+      "descriptionEn": "Read 24 Czech cards or your own articles from GitHub, a NAS or Home Assistant. Search by concept, abbreviation and alternative name. Companion 1.2.0 explains why an article was recommended. English and Czech interface for Android 8 and later."
     }
   ]
 }
