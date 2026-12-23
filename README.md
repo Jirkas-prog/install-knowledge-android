@@ -2,7 +2,7 @@
 
 Read short, sourced articles on Android, flag what was new or useful, and test what you remember. The offline starter collection includes 33 Czech cards across 18 subjects, including 8 on advanced radio frequency engineering. Switch the interface between English and Czech in **Settings**. Articles stay in their original language.
 
-[Download the Android 0.7.0 APK](https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.7.0/Install-Knowledge-the-APP-Android-0.7.0.apk) · [Release notes](https://github.com/Jirkas-prog/install-knowledge-android/releases/tag/v0.7.0) · [Home Assistant companion 1.7.0](https://github.com/Jirkas-prog/home-assistant-addons/tree/main/install_knowledge)
+[Download the Android 0.7.1 APK](https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.7.1/Install-Knowledge-the-APP-Android-0.7.1.apk) · [Release notes](https://github.com/Jirkas-prog/install-knowledge-android/releases/tag/v0.7.1) · [Home Assistant companion 1.7.0](https://github.com/Jirkas-prog/home-assistant-addons/tree/main/install_knowledge)
 
 ![Install Knowledge on Android with reading recommendations and the Feed tab](store/install-knowledge-android/preview.jpg)
 
@@ -18,11 +18,11 @@ Open **Read with Home Assistant** in companion 1.7.0 if your account is linked. 
 
 ## Install or update
 
-1. Use an Android 8.0 or newer phone or tablet with an up-to-date Android System WebView. Use the signed universal `Install-Knowledge-the-APP-Android-0.7.0.apk` file.
+1. Use an Android 8.0 or newer phone or tablet with an up-to-date Android System WebView. Use the signed universal `Install-Knowledge-the-APP-Android-0.7.1.apk` file.
 2. Open the APK and confirm installation in Android. If Android asks, allow installs for the app opening this file. You can revoke that permission afterwards.
 3. Start reading offline without an account. For updates, install the new APK over the existing app. Android requires the same package (`cz.jirkas.installknowledge`) and signing identity to preserve your data.
 
-**Updating to 0.7.0** (`versionCode` 8) preserves your saved source, ratings, favourites and review dates when installed over the existing app. The Android reader can still connect to companion 1.4.1. Use 1.7.0 for the same home page and feed in a web browser.
+**Updating to 0.7.1** (`versionCode` 9) preserves your saved source, ratings, favourites and review dates when installed over the existing app. The Android reader can still connect to companion 1.4.1. Use 1.7.0 for the same home page and feed in a web browser.
 
 ## Try a short session offline
 
@@ -58,6 +58,23 @@ Keep the starter collection and one downloaded feed. Choose **Settings → Conne
 | GitHub | Put `feed.json` in your repository. For `owner/library`, branch `main` and directory `reading`, the file is `reading/feed.json`. Leave the branch blank for the default branch and the directory blank for the root. Public repositories need no token. For private repositories, grant a fine-grained token [read-only Contents access](https://docs.github.com/en/rest/repos/contents#get-repository-content) to that repository alone. |
 | Samba / NAS | For `smb://nas.local/Books/reading/feed.json` use host `nas.local`, share `Books`, directory `reading` and a read-only account. Supply the domain if needed. The client requires signed SMB 2.0.2–3.0.2. File contents travel without SMB encryption, so use a trusted network or VPN. Shares requiring encryption are incompatible. |
 | Home Assistant | Connect to the HTTPS address of your own **Install Knowledge the APP** companion. This also pairs the analytics account. See the steps below. |
+
+### Try the Czech topic feeds
+
+In **Settings → Connect a source → GitHub**, use repository `Jirkas-prog/install-knowledge-android` and branch `main`. Copy one directory below into the directory field. These feeds are public. Leave the token blank.
+
+| Directory | Contents | File |
+| --- | --- | --- |
+| `content/sections/spolecne` | All three sections, 9 cards | [Combined feed](content/sections/spolecne/feed.json) |
+| `content/sections/kuriozity` | Kuriozity, 3 cards | [Curiosities](content/sections/kuriozity/feed.json) |
+| `content/sections/ze-zivota` | Ze života, 3 cards | [Everyday life](content/sections/ze-zivota/feed.json) |
+| `content/sections/vztahy` | Vztahy, 3 cards | [Relationships](content/sections/vztahy/feed.json) |
+
+Connecting a feed replaces the downloaded collection. To keep your current connection, try these cards in the built-in collection instead. The combined feed is a subset of the starter collection and keeps the original IDs.
+
+Open a card in **Read** to stay in its section. When a refresh moves a card to a different topic or removes its matching tag, the open topic selection drops that card. Return to **Read** to see additions. **Feed** always includes the full active collection.
+
+To export these four folders locally, run `python content/sections.py --write --output my-feeds`. The exporter refuses to overwrite different files in a custom destination. In a source checkout, `python content/sections.py --check` compares the generated files with [the starter collection](content/feed.json). Use `python content/sections.py --write` after editing the original cards.
 
 ### Home Assistant accounts and permissions
 

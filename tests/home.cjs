@@ -12,7 +12,7 @@ function bridge(feed){
     pending:0,account:'demo',legacy:0,analyticsError:'',lastSent:0,readingMode:'cards'};
   const prefs=JSON.parse(sessionStorage.getItem('prefs')||'{}');
   const saved=JSON.parse(sessionStorage.getItem('marks')||'{}');
-  window.qa={feed,events:[],saved,prefs,};
+  window.qa={feed,events:[],saved,prefs};
   window.Reader={
     status:()=>JSON.stringify({...flags,...prefs}),feed:()=>JSON.stringify(feed),
     pref:(k,v)=>{prefs[k]=v;sessionStorage.setItem('prefs',JSON.stringify(prefs))},
@@ -117,6 +117,47 @@ async function test(browser){
   });
   assert.equal(await page.locator('.shelfCard script, #browseTopics img').count(),0);
   assert.deepEqual((await groups()).filter(r=>['life','curious','relations'].includes(r.key)).map(r=>r.key),['relations']);
+  // Match a custom topic exactly and include cross-listed cards by their tags.
+  await page.evaluate(()=>{
+    qa.feed.articles=[
+      {...data[0],id:'one',topic:'Vztahy',tags:[]},
+      {...data[0],id:'two',topic:'Other',tags:['Mezilidské vztahy']},
+      {...data[0],id:'three',topic:'Other',tags:['vztahy']},
+      {...data[0],id:'four',topic:'Other',tags:[]}
+    ];
+    readState();render();
+  });
+  const related=(await groups()).findIndex(r=>r.key==='relations');
+  const before=(await groups())[related].ids;
+  assert.equal(before.length,3);
+  await click('shelf:'+related+'.0');
+  // Simulate a live source changing the topic or dropping the tag of two cards,
+  // while a new article joins the same row. The open subset must stay bounded.
+  await page.evaluate(ids=>{
+    const retained=ids[1];
+    qa.feed.articles=qa.feed.articles.map(a=>a.id===retained?a:
+      {...a,topic:'Other',tags:a.id==='four'?['relationships']:[]});
+    autoSync=true;synced('');
+  },before);
+  assert.deepEqual(await state(),{key:'relations',id:before[1],pos:0,ids:[before[1]]});
+  assert.equal(await page.evaluate(()=>visit.id),before[1]);
+  await page.evaluate(()=>{
+    qa.feed.articles=qa.feed.articles.map(a=>({...a,topic:'Other',tags:[]}));
+    autoSync=true;synced('');
+  });
+  assert.equal((await state()).ids.length,0);
+  assert.equal(await page.locator('[data-act="again"]').count(),0);
+  await click('backShelf');await openHome();
+  const custom=(await groups()).findIndex(r=>r.key==='topic/Other');
+  await click('shelf:'+custom+'.0');
+  const old=await state();
+  await page.evaluate(id=>{
+    qa.feed.articles=qa.feed.articles.map(a=>a.id===id?{...a,topic:'Other II'}:a);
+    autoSync=true;synced('');
+  },old.ids[1]);
+  assert.deepEqual((await state()).ids,old.ids.filter(id=>id!==old.ids[1]));
+  await click('page:feed');
+  assert.equal((await state()).ids.length,4);
   assert.deepEqual(errors,[]);
   console.log('Reading home, section boundaries, removal, Feed resume and safe topic labels OK');
 }

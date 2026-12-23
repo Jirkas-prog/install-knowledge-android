@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "articles": [
+    {
+      "id": "kuriozity-velvyslanci-lebka",
+      "topic": "Kuriozity",
+      "title": "Proč u Velvyslanců stojí za to ustoupit doprava?",
+      "summary": "Mezi botami dvou mužů na Holbeinově obraze se táhne světlá šmouha. V 19. století ji Ralph Wornum přirovnal k rybím kostem.",
+      "body": "Otevři si obraz z odkazu přes celou obrazovku. Přejdi k pravému okraji monitoru a podívej se na plochu hodně zešikma. V protáhlém tvaru se objeví oční důlky a zuby. Holbein do portrétu z roku 1533 namaloval lidskou lebku.\n\nTakovému zkreslení pro určitý pozorovací bod se říká anamorfóza. Pohled ze strany zkrátí dlouhý rozměr obrazu. Když londýnská National Gallery zkusila lebku v počítači prostě rovnoměrně stlačit, pořád vypadala divně. Přesvědčivý výsledek dala až perspektivní oprava, která počítala i s tím, že vzdálenější části obrazu vidíš pod menším úhlem.",
+      "question": "Na podlaze sálu má být z jediného místa u dveří vidět dokonale kruhové logo. Jak bys pomocí projektoru vyznačil jeho obrys a odkud bys výsledek zkontroloval?",
+      "answer": "Objektiv dej do předpokládané polohy oka u dveří. Promítni kruh šikmo na podlahu bez automatické korekce zkreslení a obtáhni ho. Výsledek posuzuj ze stejného místa a výšky. Při pohledu shora bude kresba protažená.",
+      "sources": [
+        {
+          "title": "National Gallery, Londýn · Hans Holbein mladší, The Ambassadors (1533), NG1314 · reprodukce obrazu",
+          "url": "https://www.nationalgallery.org.uk/paintings/hans-holbein-the-younger-the-ambassadors"
+        },
+        {
+          "title": "Susan Foister, National Gallery (2024) · The Ambassadors, NG1314 · lebka a perspektivní rekonstrukce, obr. 44 a 47–49",
+          "url": "https://www.nationalgallery.org.uk/paintings/catalogues/foister-2024/the-ambassadors"
+        }
+      ],
+      "tags": [
+        "anamorfóza",
+        "perspektiva",
+        "malba",
+        "geometrie",
+        "pozorovací úhel"
+      ],
+      "learning": {
+        "level": 1,
+        "skill": "design",
+        "concepts": [
+          "anamorfóza",
+          "perspektivní zkrácení"
+        ],
+        "prerequisites": [],
+        "aliases": [
+          "anamorphosis",
+          "Holbein",
+          "Velvyslanci",
+          "perspektivní klam"
+        ]
+      }
+    },
+    {
+      "id": "kuriozity-chobotnice-snuska",
+      "topic": "Kuriozity",
+      "title": "Jak poznali, že čtyři roky hlídá vejce tatáž chobotnice?",
+      "summary": "V hloubce 1 397 metrů u Kalifornie našli výzkumníci samici chobotnice přitisknutou ke skále. Když se k ní po letech vrátili, pořád objímala vajíčka.",
+      "body": "V podmořském kaňonu Monterey se na stejném místě rozmnožuje víc samic. Vědcům proto samotná poloha nestačila. Na záběrech z dálkově ovládané ponorky porovnali nápadnou jizvu na bláně mezi dvěma rameny. Podle ní poznávali konkrétní samici po celých 53 měsíců sledování.\n\nZbývala druhá otázka. Co když už mezitím hlídala jinou snůšku? Vědci na snímcích měřili vajíčka na okraji skupiny. Jejich velikost plynule rostla, což podpořilo vysvětlení s jedinou snůškou. Výzkumníci se na místo vraceli při jednotlivých ponorech. Co samice dělala mezi nimi, ze záznamů nevyčteš.",
+      "question": "Fotopast zachytí v dubnu a v červnu na stejném místě rysa. Na obou záběrech se shoduje výrazná kresba skvrn na levém boku. Co tím můžeš doložit a na jaké tvrzení o pobytu rysa snímky nestačí?",
+      "answer": "Shoda kresby podporuje závěr, že jde o téhož jedince ve dvou různých dnech. Ze dvou záběrů nepoznáš, jestli tu po celé mezidobí zůstal, nebo odešel a vrátil se.",
+      "sources": [
+        {
+          "title": "Robison, Seibel a Drazen (2014) · Deep-Sea Octopus (Graneledone boreopacifica) · úvod a obr. 2–3, PLOS ONE e103437",
+          "url": "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0103437"
+        }
+      ],
+      "tags": [
+        "chobotnice",
+        "terénní průzkum",
+        "pozorování",
+        "čas",
+        "interpretace dat",
+        "měření"
+      ],
+      "learning": {
+        "level": 1,
+        "skill": "interpret",
+        "concepts": [
+          "rozpoznávání jedinců podle znaků",
+          "meze opakovaných pozorování"
+        ],
+        "prerequisites": [],
+        "aliases": [
+          "Graneledone boreopacifica",
+          "fotografická identifikace",
+          "photo identification",
+          "hluboké moře"
+        ]
+      }
+    },
+    {
+      "id": "kuriozity-vaha-na-iss",
+      "topic": "Kuriozity",
+      "title": "Jak se zvážit, když se vznášíš nad váhou?",
+      "summary": "Na Mezinárodní vesmírné stanici se astronaut připoutal k pohyblivému rameni. Zatáhly za něj dvě pružiny a počítač z pohybu určil jeho hmotnost.",
+      "body": "Běžná osobní váha měří, jak silně tlačíš na podložku. Při společném volném pádu se stanicí bys na ni skoro netlačil. Stále ale záleží na tom, kolik síly je potřeba, aby ses rozjel. Při stejném tahu získá člověk s větší hmotností menší zrychlení.\n\nPřístroj SLAMMD na stanici opticky sledoval polohu ramene v čase. Z ní vypočítal zrychlení. V jednoduchém modelu vydělíš výslednou sílu zrychlením a dostaneš hmotnost. Do pohybu se ale dá i část přístroje. Proto má smysl kontrolní jízda se závažím o známé hmotnosti.",
+      "question": "Na vozík s nákladem působí výsledná vodorovná síla 12 N a vozík má zrychlení 0,4 m/s². Prázdný vozík má hmotnost 8 kg. Jakou hmotnost má samotný náklad?",
+      "answer": "22 kg. Síla urychluje vozík i náklad, dohromady tedy 12 ÷ 0,4 = 30 kg. Po odečtení 8 kg za vozík zbývá 22 kg.",
+      "sources": [
+        {
+          "title": "NASA · ISS Daily Summary Report, 8. dubna 2013 · SLAMMD, pružiny a optické měření dráhy",
+          "url": "https://www.nasa.gov/blogs/stationreport/2013/04/08/iss-daily-summary-report-04-08-13/"
+        },
+        {
+          "title": "NASA · ISS Daily Summary Report, 26. ledna 2018 · SLAMMD Hardware Setup and Control Run",
+          "url": "https://www.nasa.gov/blogs/stationreport/2018/01/26/iss-daily-summary-report-1-26-2018/"
+        },
+        {
+          "title": "NASA · What Is Microgravity? · oddíl Why Do Objects Float in Orbit?",
+          "url": "https://www.nasa.gov/learning-resources/for-kids-and-students/what-is-microgravity-2/"
+        }
+      ],
+      "tags": [
+        "měření",
+        "setrvačnost",
+        "hmotnost",
+        "zrychlení",
+        "kalibrace",
+        "vesmírná stanice"
+      ],
+      "learning": {
+        "level": 2,
+        "skill": "calculate",
+        "concepts": [
+          "měření setrvačné hmotnosti",
+          "druhý Newtonův zákon"
+        ],
+        "prerequisites": [],
+        "aliases": [
+          "SLAMMD",
+          "ISS",
+          "inertial mass",
+          "stav beztíže"
+        ]
+      }
+    }
+  ]
+}

@@ -175,7 +175,7 @@ async function main(){
    assert.equal(await page.locator('.entry b').textContent(),feed.articles[0].title);
    await click('open:0');await click('page:settings');await click('lang:en');
    assert.equal(await page.locator('h1').innerText(),'Settings');
-   assert.match(await page.locator('.version').textContent(),/0\.7\.0/);
+   assert.match(await page.locator('.version').textContent(),/0\.7\.1/);
    assert.equal(await pressed('theme:system'),'true');
    assert.equal(await pressed('size:normal'),'true');
    await click('connect');
