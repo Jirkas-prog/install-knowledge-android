@@ -40,9 +40,12 @@ header{height:68px;flex-shrink:0;padding:0 10px 0 17px}
 .round{width:45px;height:46px;flex:none;color:var(--ink);border-radius:50%}
 button.format{font-size:19px;font-weight:660;letter-spacing:-.05em}
 main{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#frame{position:relative;overflow:hidden;flex:1;min-height:0}
+#track,.slide{position:absolute;inset:0;display:flex;flex-direction:column}
+.neighbour{pointer-events:none;user-select:none;-webkit-user-select:none}
 main.home{display:flex;flex-direction:column;overflow:hidden}
-#card{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:none;user-select:none;-webkit-user-select:none;display:flex;flex-direction:column;background:var(--page);scrollbar-width:thin}
-#card.long{touch-action:pan-y}
+.feedCard{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:none;user-select:none;-webkit-user-select:none;display:flex;flex-direction:column;background:var(--page);scrollbar-width:thin}
+.feedCard.long{touch-action:pan-y}
 .hero{position:relative;flex-shrink:0;height:clamp(140px,48vw,280px);max-height:28vh;overflow:hidden;background:#151947}
 .art{width:100%;height:100%;pointer-events:none;object-fit:cover}
 .art.antenna,.art.radar{object-position:72% center}
@@ -74,18 +77,18 @@ article p{font-size:clamp(16px,4.27vw,19px);line-height:1.54;margin:0 0 22px;let
 .actions,.answerActions{gap:9px;flex-wrap:wrap}
 .quizBtn{padding-inline:14px}
 .dueNow{background:var(--highlight);color:var(--link)}
-#rail{display:flex;align-items:center;flex-direction:column;gap:14px;position:sticky;top:10px}
-#rail button,#rateBar button{width:48px;height:48px;border-radius:50%;flex:none}
+.rail{display:flex;align-items:center;flex-direction:column;gap:14px;position:sticky;top:10px}
+.rail button,#rateBar button{width:48px;height:48px;border-radius:50%;flex:none}
 .love{color:var(--error);background:var(--control)}
 .known{color:var(--positive);--bg:var(--good);--solid:#087645}
 .novel{color:var(--error);--bg:var(--bad);--solid:#c21c3b}
 .pair{display:flex;flex-direction:column;align-items:center;gap:3px}
 .pair small{font-size:11px;font-weight:670;color:inherit;margin-bottom:2px}
 .pair button,#rateBar div button{background:var(--bg)}
-#rail .pair button:first-of-type{border-radius:25px 25px 10px 10px}
-#rail .pair button:last-of-type{border-radius:10px 10px 25px 25px}
+.rail .pair button:first-of-type{border-radius:25px 25px 10px 10px}
+.rail .pair button:last-of-type{border-radius:10px 10px 25px 25px}
 .reverse svg{transform:rotate(180deg)}
-#rail button.selected,#rateBar button.selected{background:var(--solid,#ce2345);color:white}
+.rail button.selected,#rateBar button.selected{background:var(--solid,#ce2345);color:white}
 .pager{margin:0 19px 0 10px;gap:13px;height:58px;flex-shrink:0}
 .prev{width:44px}
 .position{font-weight:710;font-size:13px}
@@ -102,8 +105,8 @@ nav button.active svg{stroke-width:2.4}
 [data-theme=studio] nav button.active:before{content:'';position:absolute;top:-1px;height:3px;width:46px;background:var(--cta);border-radius:0 0 8px 8px}
 [data-theme=desk] .hero{margin:4px 17px 0;border-radius:22px;height:clamp(134px,43vw,266px)}
 [data-theme=desk] nav button.active:before{content:'';position:absolute;background:var(--highlight);width:59px;height:32px;border-radius:18px;transform:translateY(-10px)}
-[data-theme=dock] #card,[data-theme=dock] .box,[data-theme=dock] .tiles>div,[data-theme=dock] .local,[data-theme=dock] #list:not(:empty){border:1px solid var(--line);border-radius:25px;background:linear-gradient(138deg,#ffffff18,#ffffff06),#1c154698;backdrop-filter:blur(24px) saturate(135%);box-shadow:var(--shadow)}
-[data-theme=dock] #card{margin:0 13px}
+[data-theme=dock] .feedCard,[data-theme=dock] .box,[data-theme=dock] .tiles>div,[data-theme=dock] .local,[data-theme=dock] #list:not(:empty){border:1px solid var(--line);border-radius:25px;background:linear-gradient(138deg,#ffffff18,#ffffff06),#1c154698;backdrop-filter:blur(24px) saturate(135%);box-shadow:var(--shadow)}
+[data-theme=dock] .feedCard{margin:0 13px}
 [data-theme=dock] .hero{height:clamp(135px,43vw,266px)}
 [data-theme=dock] .story{padding:20px 12px 19px 18px;gap:13px}
 [data-theme=dock] nav{margin:0 14px 12px;border:1px solid var(--line);box-shadow:var(--shadow);border-radius:32px;padding:5px;background:#2820549e;backdrop-filter:blur(30px)}
@@ -282,9 +285,9 @@ input::placeholder{color:var(--muted);opacity:1}
  #head .round{width:42px}
  .hero{max-height:22vh}.story,[data-theme=dock] .story{padding:16px 10px 15px 16px;gap:10px;grid-template-columns:minmax(0,1fr) 48px}
  [data-theme=desk] .hero{margin:2px 13px 0}
- [data-theme=dock] #card{margin:0 8px}
+ [data-theme=dock] .feedCard{margin:0 8px}
  h1{font-size:25px;margin:9px 0 11px}article p{font-size:16px;line-height:1.45;margin-bottom:16px}
- .pair{gap:2px}#rail{gap:8px}#rail button{width:45px;height:45px;min-height:45px}
+ .pair{gap:2px}.rail{gap:8px}.rail button{width:45px;height:45px;min-height:45px}
  .pager{height:49px;gap:10px}nav{height:60px}.pad{padding:0 15px 26px}
  .library .chips{margin-inline:-15px;padding-inline:15px}
  [data-theme=dock] nav{margin:0 9px 7px;padding:4px}
@@ -295,7 +298,7 @@ input::placeholder{color:var(--muted);opacity:1}
 }
 @media(orientation:landscape) and (max-height:570px){
  header{height:48px}.pager{height:45px}nav{height:51px}nav button{flex-direction:row;gap:9px}nav button.active:before{display:none}
- #card{display:grid;grid-template-columns:28% auto}.hero,[data-theme=desk] .hero,[data-theme=dock] .hero{height:100%;min-height:180px;max-height:none;position:sticky;top:0}.story{padding-top:12px}article h1{font-size:23px}
+ .feedCard{display:grid;grid-template-columns:28% auto}.hero,[data-theme=desk] .hero,[data-theme=dock] .hero{height:100%;min-height:180px;max-height:none;position:sticky;top:0}.story{padding-top:12px}article h1{font-size:23px}
  [data-theme=dock] nav{margin-bottom:3px;height:48px;padding:2px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -333,4 +336,54 @@ input::placeholder{color:var(--muted);opacity:1}
 :root[data-size=extra] h1{font-size:clamp(32px,9vw,46px)}
 @media(max-width:360px){.brand b{font-size:16px}.actions .primary,.actions .quizBtn{padding-inline:11px;font-size:13px;gap:5px}.scheme{font-size:11.5px}}
 @media(max-width:337px){#head{padding-left:9px}.brand b{font-size:15px}.brandIcon{width:31px;height:31px}#head .round{width:40px}.actions .quizBtn svg{display:none}.actions .primary,.actions .quizBtn{padding-inline:10px}.story{gap:8px}.why{padding-inline:9px;font-size:11px;max-width:65%}}
-@media(max-height:480px){#rail{position:static}}
+@media(max-height:480px){.rail{position:static}}
+
+.readingHint{font-size:13px;color:var(--muted);line-height:1.45;margin:8px 2px 17px}
+.endBack{display:none}
+[data-reading-mode=scroll] .endBack{display:inline-flex}
+[data-reading-mode=scroll] #frame,[data-reading-mode=scroll] .feedCard{touch-action:none}
+[data-reading-mode=scroll] #frame{user-select:none;-webkit-user-select:none}
+[data-reading-mode=scroll] .prev svg,[data-reading-mode=scroll] .next svg,[data-reading-mode=scroll] .endBack svg{transform:rotate(90deg)}
+[data-reading-mode=scroll] .pager{height:48px}
+[data-reading-mode=scroll] .pager .progress,[data-reading-mode=scroll] .progress i{height:3px}
+[data-reading-mode=scroll] .next{color:var(--link)}
+[data-reading-mode=scroll] .position{font-size:12px}
+[data-reading-mode=scroll] .feedCard{scrollbar-width:none}
+[data-reading-mode=scroll] .feedCard::-webkit-scrollbar{display:none}
+[data-reading-mode=scroll] .slide>.empty{max-height:100%;overflow:auto}
+[data-reading-mode=scroll] #frame .empty{touch-action:none}
+[data-reading-mode=scroll] .feedCard .hero{max-height:30vh}
+@media(min-height:780px) and (orientation:portrait){
+ [data-reading-mode=scroll] .feedCard .hero{height:min(30vh,64vw)}
+ [data-reading-mode=scroll] .story{padding-top:24px}
+}
+@media(max-height:760px){
+ [data-reading-mode=scroll] .feedCard .hero{max-height:21vh}
+ [data-reading-mode=scroll] .pager{height:45px}
+}
+@media(orientation:landscape) and (max-height:570px){
+ [data-reading-mode=scroll] .feedCard .hero{height:100%;max-height:none}
+ [data-reading-mode=scroll] .slide>.empty{padding:10px}
+ [data-reading-mode=scroll] .empty h1{font-size:20px;margin-block:5px}
+ [data-reading-mode=scroll] .empty>svg{display:none}
+}
+/* Let the cover give up space before a short article needs an inner scroll. */
+@media(orientation:portrait),(min-height:571px){
+ [data-reading-mode=scroll] .feedCard .hero{flex-shrink:1;min-height:clamp(94px,14vh,165px)}
+ [data-reading-mode=scroll] .feedCard .story{flex:1 0 auto}
+}
+@media(max-height:680px) and (orientation:portrait){
+ [data-reading-mode=scroll] .feedCard .story{padding-block:12px}
+ [data-reading-mode=scroll] .feedCard .rail{gap:6px}
+ [data-reading-mode=scroll] .feedCard article p{margin-bottom:12px}
+}
+@media(orientation:landscape) and (max-height:570px){
+ [data-reading-mode=scroll] .story{grid-template-columns:minmax(0,1fr) 98px;gap:12px;padding:10px 9px 10px 14px}
+ [data-reading-mode=scroll] .rail{gap:3px}
+ [data-reading-mode=scroll] .rail .pair{display:grid;grid-template-columns:repeat(2,46px);gap:2px}
+ [data-reading-mode=scroll] .rail small{grid-column:span 2;text-align:center;margin:0}
+ [data-reading-mode=scroll] .rail .pair button:first-of-type{border-radius:24px 9px 9px 24px}
+ [data-reading-mode=scroll] .rail .pair button:last-of-type{border-radius:9px 24px 24px 9px}
+ [data-reading-mode=scroll] article p{margin-bottom:10px;font-size:15px}
+ [data-reading-mode=scroll] .story h1{margin:6px 0}
+}

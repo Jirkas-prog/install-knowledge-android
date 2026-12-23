@@ -2,17 +2,23 @@
 
 Read short, sourced articles on Android, flag what was new or useful, and test what you remember. The offline starter collection includes 24 Czech cards across 15 subjects, with eight on advanced radio frequency engineering. Switch the interface between English and Czech in **Settings**. Articles stay in their original language.
 
-[Download the Android 0.5.0 APK](https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.5.0/Install-Knowledge-the-APP-Android-0.5.0.apk) · [Release notes](https://github.com/Jirkas-prog/install-knowledge-android/releases/tag/v0.5.0) · [Home Assistant companion 1.5.0](https://github.com/Jirkas-prog/home-assistant-addons/tree/main/install_knowledge)
+[Download the Android 0.6.0 APK](https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.6.0/Install-Knowledge-the-APP-Android-0.6.0.apk) · [Release notes](https://github.com/Jirkas-prog/install-knowledge-android/releases/tag/v0.6.0) · [Home Assistant companion 1.5.0](https://github.com/Jirkas-prog/home-assistant-addons/tree/main/install_knowledge)
 
-![Android library in Desk, reader in Studio and theme picker in Dock](store/install-knowledge-android/preview.jpg)
+![Android reader in Studio, a vertical swipe and reading mode settings in Dock](store/install-knowledge-android/preview.jpg)
+
+## Vertical feed
+
+Choose **Aa → Reading mode → Vertical feed** or open the same control in **Settings**. Swipe up to move forward one card, or down to return. You can peek at a neighbouring card by dragging a short distance and releasing. It only counts as a visit once it opens. Swipe down on the end screen to return to the last card.
+
+On long cards, scroll the text to the edge, then swipe again to change cards. Reading the full article or answering a quiz stays inside that view. The arrows are always available. To return to the original controls, choose **Cards**. The phone remembers the reading mode across restarts.
 
 ## Install or update
 
-1. Use an Android 8.0 or newer phone or tablet with an up-to-date Android System WebView. Use the signed universal `Install-Knowledge-the-APP-Android-0.5.0.apk` file.
+1. Use an Android 8.0 or newer phone or tablet with an up-to-date Android System WebView. Use the signed universal `Install-Knowledge-the-APP-Android-0.6.0.apk` file.
 2. Open the APK and confirm installation in Android. If Android asks, allow installs for the app opening this file. You can revoke that permission afterwards.
 3. Start reading offline without an account. For updates, install the new APK over the existing app. Android requires the same package (`cz.jirkas.installknowledge`) and signing identity to preserve your data.
 
-**Updating to 0.5.0** (`versionCode` 5) preserves your saved source, ratings, favourites and review dates when installed over the existing app. The former Dark and Light settings migrate to Studio and Desk. System stays selected if you previously chose it. This reader also works with companion 1.4.1.
+**Updating to 0.6.0** (`versionCode` 6) preserves your saved source, ratings, favourites and review dates when installed over the existing app. The default reading mode is Cards. Selecting Vertical feed does not change your theme or text size. This reader also works with companion 1.4.1.
 
 ## Try a short session offline
 

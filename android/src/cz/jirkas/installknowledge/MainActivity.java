@@ -225,6 +225,7 @@ public final class MainActivity extends Activity {
             try {
                 return analytics.status(library.status()).put("custom",!scope.equals("bundled")).put("lang",prefs.getString("lang","cs"))
                     .put("theme",theme()).put("systemNight",systemNight())
+                    .put("readingMode","scroll".equals(prefs.getString("readingMode","cards"))?"scroll":"cards")
                     .put("size",prefs.getString("size","normal"))
                     .put("auto",prefs.getBoolean("auto",true))
                     .put("last",prefs.getString("last."+scope,"")).put("foreground",foreground).toString();
@@ -265,6 +266,7 @@ public final class MainActivity extends Activity {
                 ed.putString(key,mode);
             }
             else if("size".equals(key) && ("normal".equals(value)||"large".equals(value)||"extra".equals(value))) ed.putString(key,value);
+            else if("readingMode".equals(key) && ("cards".equals(value)||"scroll".equals(value))) ed.putString(key,value);
             else if("metrics".equals(key) || "auto".equals(key)) ed.putBoolean(key,"1".equals(value));
             else if("last".equals(key) && value.length()<=96) ed.putString("last."+scope,value);
             ed.apply();

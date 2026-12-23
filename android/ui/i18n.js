@@ -2,6 +2,12 @@
 const strings={
 cardOne:['karta','card'],cardFew:['karty','cards'],cardMany:['karet','cards'],
 appearance:["Vzhled čtení","Reading preferences"],
+readingMode:["Režim čtení","Reading mode"],
+cards:["Karty","Cards"],
+scroll:["Svislý posuv","Vertical feed"],
+scrollHint:["Táhni nahoru pro další kartu, dolů pro předchozí. Dlouhý text nejdřív dočti až na konec.","Swipe up for the next card or down to go back. Scroll to the end of long text first."],
+cardsHint:["Listuj šipkami nebo přejetím do stran. U delších karet posouváš text svisle.","Use the arrows or swipe sideways. Scroll vertically to read longer cards."],
+scrollHelp:["Táhni nahoru nebo dolů a pusť. Každým tahem přejdeš o jednu kartu. Krátkým tahem do další karty jen nahlédneš. U delšího textu dojeď na okraj a přejeď znovu. Volbu změníš přes Aa. Stejným palcem hodnocení zrušíš. Srdce funguje samostatně.","Swipe up or down for one card at a time. Drag a little to peek without leaving the card. For long text, scroll to the edge, then swipe again. Switch modes under Aa. Tap the same thumb to undo your rating. The heart works independently."],
 theme:["Vzhled aplikace","Appearance"],
 studio:["Studio","Studio"],
 desk:["Pracovní stůl","Desk"],
