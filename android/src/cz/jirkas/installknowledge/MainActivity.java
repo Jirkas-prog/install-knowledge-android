@@ -95,6 +95,38 @@ public final class MainActivity extends Activity {
     private final AtomicBoolean sendingFeedback=new AtomicBoolean();
     private volatile boolean foreground;
 
+    // Private to this installation. The same source has distinct names for
+    // each signed-in reader and for the signed-out local library.
+    private String folderNamesKey() {
+        String active=scope;
+        boolean custom=!"bundled".equals(active);
+        if(!active.equals(library.scope(custom)) || analytics.expired()
+                || (custom && library.isServer() && !analytics.paired())) return "";
+        return "folderNames."+analytics.localScope(active);
+    }
+    private static JSONObject checkedFolderNames(String raw,boolean server) throws JSONException {
+        if(raw==null || raw.length()>327680 || raw.indexOf('\0')>=0) throw new JSONException("Invalid names");
+        JSONTokener input=new JSONTokener(raw);
+        JSONObject names=new JSONObject(input);
+        if(input.nextClean()!=0 || names.length()>1000) throw new JSONException("Invalid names");
+        java.util.Iterator<String> keys=names.keys();
+        while(keys.hasNext()) {
+            String id=keys.next();
+            boolean valid=server ? id.matches("[a-z0-9][a-z0-9_-]{0,47}")
+                    : ((id.startsWith("f:") && id.length()<=50) || (id.startsWith("t:") && id.length()<=66))
+                      && !id.substring(2).trim().isEmpty() && !id.matches("(?s).*[\\p{Cc}\\p{Cs}].*");
+            if(!valid) throw new JSONException("Invalid folder");
+            Object value=names.get(id);
+            if(!(value instanceof String)) throw new JSONException("Invalid name");
+            String name=(String)value;
+            if(name.length()>80 || name.matches("[\\s\\p{Z}]*")
+                    || name.matches("(?s).*[\\p{Cc}\\p{Cs}\\p{Zl}\\p{Zp}\u202a-\u202e\u2066-\u2069].*"))
+                throw new JSONException("Invalid name");
+            names.put(id,name.trim());
+        }
+        return names;
+    }
+
     private static String themeValue(String value) {
         if("night".equals(value)) return "studio";
         if("paper".equals(value)) return "desk";
@@ -257,6 +289,7 @@ public final class MainActivity extends Activity {
         }
     }
     final class Bridge {
+        private String displayedNamesKey="";
         @JavascriptInterface public void ready() {
             runOnUiThread(()->{
                 if(web!=null) web.postVisualStateCallback(1,new WebView.VisualStateCallback(){
@@ -267,8 +300,18 @@ public final class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public String status() {
+            displayedNamesKey="";
             try {
+                String key=folderNamesKey();
                 JSONObject state=analytics.status(library.status());
+                JSONObject names=new JSONObject();
+                if(!key.isEmpty()) {
+                    try { names=new JSONObject(prefs.getString(key,"{}")); }
+                    catch(JSONException ignored) {}
+                    if(key.equals(folderNamesKey())) displayedNamesKey=key;
+                    else names=new JSONObject();
+                }
+                state.put("folderNames",names);
                 if("bundled".equals(scope) || !library.isServer()){
                     String raw=prefs.getString("plan."+analytics.localScope(scope),null);
                     if(raw!=null) state.put("localPlan",new JSONObject(raw));
@@ -280,6 +323,18 @@ public final class MainActivity extends Activity {
                     .put("auto",prefs.getBoolean("auto",true))
                     .put("last",prefs.getString("last."+analytics.localScope(scope),"")).put("foreground",foreground).toString();
             } catch(Exception e) {return "{}";}
+        }
+        @JavascriptInterface public boolean saveFolderNames(String raw) {
+            String key=displayedNamesKey;
+            if(busy.get() || key.isEmpty() || !key.equals(folderNamesKey())) return false;
+            try {
+                JSONObject names=checkedFolderNames(raw,!"bundled".equals(scope) && library.isServer());
+                if(!key.equals(folderNamesKey())) return false;
+                SharedPreferences.Editor edit=prefs.edit();
+                if(names.length()==0) edit.remove(key);
+                else edit.putString(key,names.toString());
+                return edit.commit() && key.equals(folderNamesKey());
+            } catch(Exception | StackOverflowError e) { return false; }
         }
         @JavascriptInterface public String feed() { return library.read(!scope.equals("bundled")); }
         @JavascriptInterface public String marks() {

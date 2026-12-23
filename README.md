@@ -2,9 +2,15 @@
 
 Read short, sourced articles on Android, flag what was new or useful, and test what you remember. The offline starter collection includes 33 Czech cards across 18 subjects, including 8 on advanced radio frequency engineering. Switch the interface between English and Czech in **Settings**. Articles stay in their original language.
 
-[Download the Android 0.10.0 APK](https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.10.0/Install-Knowledge-the-APP-Android-0.10.0.apk) · [Release notes](https://github.com/Jirkas-prog/install-knowledge-android/releases/tag/v0.10.0) · [Home Assistant companion 1.10.0](https://github.com/Jirkas-prog/home-assistant-addons/tree/main/install_knowledge)
+[Download the Android 0.10.1 APK](https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.10.1/Install-Knowledge-the-APP-Android-0.10.1.apk) · [Release notes](https://github.com/Jirkas-prog/install-knowledge-android/releases/tag/v0.10.1) · [Home Assistant companion 1.10.1](https://github.com/Jirkas-prog/home-assistant-addons/tree/main/install_knowledge)
 
 ![Install Knowledge on Android with reading recommendations and the Feed tab](store/install-knowledge-android/preview.jpg)
+
+## Manage folders on Android
+
+Tap the folder icon in Read, Feed or Library. Open a folder to read just its cards, including folders excluded from automatic suggestions. Use the role controls to choose reading, study or exclusion. Search for several folders and apply one choice to the visible results. Review or undo your changes before saving. Study cards enter the feed when learning is enabled.
+
+Use the pencil to set a personal name on this phone for the current source and account. A personal name takes precedence over the shared name from Studio. Clear it to go back to the shared name. These choices do not rename a source file or change other readers’ permissions.
 
 ## Feed and learning
 
@@ -26,11 +32,11 @@ With Home Assistant as the source, the server prepares a separate order for each
 
 ## Install or update
 
-1. Use an Android 8.0 or newer phone or tablet with an up-to-date Android System WebView. Use the signed universal `Install-Knowledge-the-APP-Android-0.10.0.apk` file.
+1. Use an Android 8.0 or newer phone or tablet with an up-to-date Android System WebView. Use the signed universal `Install-Knowledge-the-APP-Android-0.10.1.apk` file.
 2. Open the APK and confirm installation in Android. If Android asks, allow installs for the app opening this file. You can revoke that permission afterwards.
 3. Start reading offline without an account. For updates, install the new APK over the existing app. Android requires the same package (`cz.jirkas.installknowledge`) and signing identity to preserve your data.
 
-**Android 0.10.0** (`versionCode` 13) adds per-reader settings with Home Assistant 1.10.0. Back up the companion first. Your existing 1.9.0 reader name and password still work.
+**Android 0.10.1** (`versionCode` 14) works with existing accounts. Update Studio to 1.10.1 to manage shared names.
 
 ## Try a short session offline
 

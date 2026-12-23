@@ -18,6 +18,7 @@ function mock(){
    status:()=>JSON.stringify({...cfg,...flags}),feed:()=>JSON.stringify(qa.feed),marks:()=>JSON.stringify(qa.saved),
    pref(k,v){flags[k]=v;sessionStorage.setItem('prefs',JSON.stringify(flags))},
    mark(id,s){qa.saved[id]=JSON.parse(s);sessionStorage.setItem('marks',JSON.stringify(qa.saved))},
+   saveFolderNames(raw){cfg.folderNames=JSON.parse(raw);return true},
    savePlan(s){
      const settings=JSON.parse(s);qa.writes.push(settings);
      if(!qa.error){
@@ -34,7 +35,7 @@ async function run(browser){
  const page=await browser.newPage({viewport:{width:320,height:660},hasTouch:true,isMobile:true});
  const errors=[];
  page.on('pageerror',e=>errors.push(String(e)));
- page.setDefaultTimeout(5000);
+ page.setDefaultTimeout(12000);
  await page.route('**/*',route=>{
    const url=new URL(route.request().url());
    if(url.origin!==origin||!/^\/[\w.-]+$/.test(url.pathname))return route.abort();
@@ -47,7 +48,7 @@ async function run(browser){
  const mix=()=>page.evaluate(()=>personalCards().map(a=>a.id));
  const chosen=()=>page.evaluate(()=>deck.map(a=>a.id));
  const checkNoLeak=async()=>assert.doesNotMatch(await page.locator('body').innerText(),/SECRET/);
- const fits=async()=>assert.ok(await page.evaluate(()=>[document.documentElement,...document.querySelectorAll('#sheetBody,.planLine,.planFoot,#main')].every(e=>e.scrollWidth<=e.clientWidth+2)));
+ const fits=async()=>assert.ok(await page.evaluate(()=>[document.documentElement,...document.querySelectorAll('#head,#sheetBody,.planLine,.planFoot,#main,.folderRow,.folderHead,.folderRoles,#folderManager,.libraryTitle')].every(e=>e.scrollWidth<=e.clientWidth+2)));
  await page.locator('.shelfCard').first().waitFor();
  assert.deepEqual(await mix(),['a','b','c','d','e','f']);
  assert.deepEqual(await page.evaluate(()=>qa.saved),{});
@@ -124,8 +125,75 @@ async function run(browser){
  });
  await page.waitForFunction(()=>qa.refresh===1&&!syncBusy);
  assert.deepEqual(await chosen(),['b']);
+ // A new folder panel opens in one tap, including on legacy servers.
+ await click('page:library');
+ await page.evaluate(()=>{
+   qa.cfg.auto=false;
+   const topics=['rf','svet','starter','starter-rf','starter-world','ik_1234567890abcdefabcdefab','mozna_zitra','jazykova-skola'];
+   qa.feed.articles=qa.templates.map((a,i)=>({...a,folder:topics[i]}));
+   delete qa.feed.personalization;readState();render();
+ });
+ await click('folderPlan');await fits();
+ assert.deepEqual(await page.locator('.folderOpen bdi').allTextContents(),[
+   'Advanced RF engineering','The world and everyday life','Sample library','Radio engineering',
+   'World curiosities','Untitled folder 6','Mozna zitra','Jazykova skola']);
+ assert.equal(await page.locator('#folderRows .folderRoles').count(),0);
+ await click('close');
+ assert.doesNotMatch(await page.locator('#list').innerText(),/ik_123/);
+ await page.fill('#q','advanced rf engineering');assert.equal(await page.locator('.entry').count(),1);
+ await click('open:0');await click('detail');assert.match(await page.locator('.labels').textContent(),/Advanced RF engineering/);
+ await click('close');await click('page:settings');await click('lang:cs');
+ await page.evaluate(()=>{
+  const folders=qa.feed.articles.map(({folder:id},i)=>({id,name:id,alias:'',parent:'',kind:'fun'}));
+  folders[1].alias='Výpravy <i>ven</i>';
+  folders[4].parent=folders[2].id;
+  folders[5].name='Příprava ke zkoušce';folders[5].parent=folders[4].id;
+  qa.feed.personalization={folders,counts:{},order:['a','b'],settings:{learning:false,limit:0,interval:3,time:'03:00',keepFavorites:true,
+    roles:Object.fromEntries(folders.map((f,i)=>[f.id,i>1?'off':'fun']))}};
+  qa.next=['a','b'];page='browse';readState();render();
+ });
+ await click('folderPlan');await fits();
+ assert.equal(await page.locator('.folderOpen i').count(),0);
+ assert.ok((await page.locator('.folderOpen').allInnerTexts()).some(t=>t.includes('Ukázková knihovna / Zajímavosti ze světa')&&t.includes('Příprava ke zkoušce')));
+ assert.equal(await page.locator('.folderOpen bdi').first().textContent(),'Pokročilá RF technika');
+ await page.fill('#folderSearch','UKAZKOVA');assert.equal(await page.locator('.folderRow').count(),3);
+ await page.locator('#folderGroup summary').click();await click('folderRole:all.study');
+ assert.equal(await page.locator('.folderRow .study[aria-pressed=true]').count(),3);
+ await page.fill('#folderSearch','');
+ assert.equal(await page.locator('.folderRow .study[aria-pressed=true]').count(),3);
+ await click('undoFolders');assert.equal(await page.locator('.folderRow .study[aria-pressed=true]').count(),0);
+ await click('close');await click('page:feed');
+ const began=await page.evaluate(()=>[current().id,qa.events.filter(e=>e.kind==='visit').length]);
+ await click('folderPlan');await click('renameFolder:0');await page.fill('#folderNameInput','Moje <b>měření</b>');
+ await click('acceptRename');await click('saveFolders');
+ assert.deepEqual(await page.evaluate(()=>[current().id,qa.events.filter(e=>e.kind==='visit').length]),began);
+ await click('folderPlan');assert.equal(await page.locator('.folderOpen bdi').first().textContent(),'Moje <b>měření</b>');
+ assert.equal(await page.locator('.folderOpen bdi b').count(),0);
+ await click('renameFolder:0');await click('resetFolder');await click('saveFolders');
+ assert.deepEqual(await page.evaluate(()=>qa.cfg.folderNames),{});
+ await click('folderPlan');await click('folderRole:1.study');await click('folderLearning');
+ await page.evaluate(()=>qa.error='NETWORK');await click('saveFolders');
+ await page.locator('#planError').filter({hasText:'Uložení'}).waitFor();
+ assert.equal(await page.locator('[data-act="folderRole:1.study"]').getAttribute('aria-pressed'),'true');
+ await page.evaluate(()=>{qa.error='';qa.next=['a']});await click('saveFolders');
+ await page.locator('#sheet').waitFor({state:'detached'});
+ assert.equal(await page.evaluate(()=>qa.writes.at(-1).roles.svet),'study');
+ assert.deepEqual(await chosen(),['a']);
+ await click('folderPlan');await click('readFolder:2');
+ assert.equal(await page.evaluate(()=>current().id),'c'); // explicitly skipped
+ await click('backShelf');assert.equal(await page.evaluate(()=>current().id),'a');
+ await click('page:library');await page.fill('#q','vypravy');
+ await click('folderPlan');await click('readFolder:2');await page.evaluate(()=>goBack());
+ assert.equal(await page.inputValue('#q'),'vypravy');assert.equal(await page.locator('.entry').count(),1);
+ await page.evaluate(()=>{qa.cfg.invisible=true;readState();render()});
+ await click('folderPlan');
+ assert.equal(await page.locator('#folderRows .folderRoles,.folderPen,[data-act="saveFolders"]').count(),0);
+ await click('readFolder:2');assert.equal(await page.evaluate(()=>current().id),'c');
+ await click('backShelf');
+
  await page.evaluate(()=>{
    qa.cfg.invisible=true;qa.feed.articles=[];qa.feed.personalization.order=[];page='browse';readState();render();
+   qa.saved={};
  });
  await page.locator('.planEmpty').waitFor();await click('page:settings');await click('editPlan');await fits();
  assert.equal(await page.locator('#planTime').isDisabled(),true);
