@@ -57,6 +57,33 @@ public final class MainActivity extends Activity {
     private final AtomicBoolean busy=new AtomicBoolean(false);
     private volatile boolean foreground;
 
+    private boolean night() {
+        String mode=prefs.getString("theme","system");
+        return "night".equals(mode) || ("system".equals(mode) && systemNight());
+    }
+    private boolean systemNight() {
+        return (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+    }
+    private void colours() {
+        boolean dark=night();
+        int background=dark?0xff102323:0xfffaf8f1;
+        web.setBackgroundColor(background);
+        getWindow().setStatusBarColor(background);
+        getWindow().setNavigationBarColor(dark?0xff102323:0xff172f36);
+        View decor=getWindow().getDecorView();
+        int flags=decor.getSystemUiVisibility();
+        decor.setSystemUiVisibility(dark?flags & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR:
+                flags | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+    }
+    @Override public void onConfigurationChanged(android.content.res.Configuration config) {
+        super.onConfigurationChanged(config);
+        if(web!=null){
+            colours();
+            send("window.systemTheme && systemTheme("+systemNight()+")");
+        }
+    }
+
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         prefs=getSharedPreferences("reader",MODE_PRIVATE);
@@ -70,7 +97,7 @@ public final class MainActivity extends Activity {
             finish(); return;
         }
         web=new WebView(this);
-        web.setBackgroundColor(0xfffaf8f1);
+        colours();
         web.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         WebSettings settings=web.getSettings();
         settings.setAllowFileAccess(false); settings.setAllowContentAccess(false);
@@ -97,8 +124,8 @@ public final class MainActivity extends Activity {
         root.addView(web);
         launch=new TextView(this);
         launch.setGravity(Gravity.CENTER);
-        launch.setBackgroundColor(0xfffaf8f1);
-        launch.setTextColor(0xff153d40);
+        launch.setBackgroundColor(night()?0xff102323:0xfffaf8f1);
+        launch.setTextColor(night()?0xffeff8f2:0xff153d40);
         launch.setTextSize(21);
         launch.setText("Install Knowledge the APP");
         launch.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
@@ -108,7 +135,7 @@ public final class MainActivity extends Activity {
         launch.setCompoundDrawables(null,logo,null,null);
         launch.setCompoundDrawablePadding(side/4);
         FrameLayout splash=new FrameLayout(this);
-        splash.setBackgroundColor(0xfffaf8f1);
+        splash.setBackgroundColor(night()?0xff102323:0xfffaf8f1);
         splash.setClickable(true);
         splash.addView(launch,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));
         root.addView(splash);
@@ -165,6 +192,8 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public String status() {
             try {
                 return analytics.status(library.status()).put("custom",!scope.equals("bundled")).put("lang",prefs.getString("lang","cs"))
+                    .put("theme",prefs.getString("theme","system")).put("systemNight",systemNight())
+                    .put("size",prefs.getString("size","normal"))
                     .put("auto",prefs.getBoolean("auto",true))
                     .put("last",prefs.getString("last."+scope,"")).put("foreground",foreground).toString();
             } catch(Exception e) {return "{}";}
@@ -198,9 +227,12 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void pref(String key,String value) {
             SharedPreferences.Editor ed=prefs.edit();
             if("lang".equals(key) && ("cs".equals(value)||"en".equals(value))) ed.putString(key,value);
+            else if("theme".equals(key) && ("paper".equals(value)||"night".equals(value)||"system".equals(value))) ed.putString(key,value);
+            else if("size".equals(key) && ("normal".equals(value)||"large".equals(value)||"extra".equals(value))) ed.putString(key,value);
             else if("metrics".equals(key) || "auto".equals(key)) ed.putBoolean(key,"1".equals(value));
             else if("last".equals(key) && value.length()<=96) ed.putString("last."+scope,value);
             ed.apply();
+            if("theme".equals(key)) runOnUiThread(()->{ if(web!=null) colours(); });
         }
         @JavascriptInterface public void select(boolean custom) {
             scope=library.scope(custom);
@@ -210,7 +242,11 @@ public final class MainActivity extends Activity {
             if(busy.get()) return;
             try { select(false); library.forget(); } catch(Exception e){notice("storage");}
         }
-        @JavascriptInterface public void eraseEvents() { transfer("erase"); }
+        @JavascriptInterface public void eraseEvents() {
+            String error=analytics.beginErase();
+            if(error.isEmpty()) transfer("erase");
+            else send("window.onStats && onStats("+JSONObject.quote(error)+")");
+        }
         @JavascriptInterface public void exportEvents() {
             runOnUiThread(()->{
                 Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)

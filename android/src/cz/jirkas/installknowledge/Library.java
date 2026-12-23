@@ -74,8 +74,18 @@ final class Library {
         return new JSONObject().put("iv",encode(cipher.getIV())).put("sealed",encode(sealed));
     }
     synchronized void save(JSONObject cfg,String text) throws Exception {
+        String key=Feed.scope(cfg);
+        // Keep the original bookmark namespace from an existing 0.3.0 snapshot,
+        // even if its HTTPS host used different casing or a trailing slash.
+        if(isServer() && "ha".equals(cfg.optString("type"))) {
+            try {
+                if(key.equals(Feed.scope(config()))) key=metadata.getString("scope");
+            } catch(Exception ignored) {
+                // A user can replace an unreadable snapshot with a new connection.
+            }
+        }
         JSONObject header=seal(cfg)
-            .put("scope",Feed.scope(cfg)).put("type",cfg.getString("type")).put("updated",System.currentTimeMillis());
+            .put("scope",key).put("type",cfg.getString("type")).put("updated",System.currentTimeMillis());
         FileOutputStream out=file.startWrite();
         try {
             out.write((header.toString()+"\n").getBytes(StandardCharsets.UTF_8));

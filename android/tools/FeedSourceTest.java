@@ -63,6 +63,12 @@ public final class FeedSourceTest {
 
     public static void main(String[] args) throws Exception {
         learning(args[1]);
+        JSONObject reader = new JSONObject().put("type","ha").put("host","https://Sample.Invalid:8765/").put("account","one");
+        String namespace=Feed.scope(reader);
+        check(namespace.equals(Feed.scope(reader.put("host","https://sample.invalid:8765"))));
+        check(!namespace.equals(Feed.scope(reader.put("account","two"))));
+        check(!namespace.equals(Feed.scope(reader.put("account","one").put("host","https://sample.invalid:8766"))));
+        check(!namespace.equals(Feed.scope(reader.put("host","https://other.invalid:8765"))));
         JSONObject github = new JSONObject().put("type", "github").put("repo", "owner/project");
         check(FeedSource.githubUrl(github).toString().equals("https://api.github.com/repos/owner/project/contents/feed.json"));
         github.put("path", "/A B/články/").put("ref", "mobile/day-1");

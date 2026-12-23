@@ -85,8 +85,15 @@ final class Feed {
     }
     static String scope(JSONObject cfg) throws Exception {
         JSONArray fields = new JSONArray();
-        for(String key : new String[]{"type","host","share","domain","user","repo","ref","path"})
-            fields.put(cfg.optString(key,"").trim());
+        for(String key : new String[]{"type","host","share","domain","user","repo","ref","path"}) {
+            String value=cfg.optString(key,"").trim();
+            if("host".equals(key) && "ha".equals(cfg.optString("type"))) {
+                java.net.URL endpoint=FeedSource.haUrl(value);
+                value="https://"+endpoint.getHost().toLowerCase(Locale.ROOT);
+                if(endpoint.getPort()!=-1) value+=":"+endpoint.getPort();
+            }
+            fields.put(value);
+        }
         if ("ha".equals(cfg.optString("type")) && cfg.has("account")) fields.put(cfg.getString("account"));
         byte[] digest = MessageDigest.getInstance("SHA-256").digest(fields.toString().getBytes(StandardCharsets.UTF_8));
         StringBuilder id = new StringBuilder();

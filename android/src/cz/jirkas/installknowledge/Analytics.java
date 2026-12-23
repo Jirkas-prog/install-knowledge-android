@@ -11,6 +11,9 @@ import java.util.UUID;
 final class Analytics {
     private static final String EMPTY="{\"rows\":{},\"days\":0,\"sessions\":0,\"menus\":[]}";
     private static final Object LOCK=new Object();
+    // All activities share one queue. Only the confirming activity may send its DELETE.
+    private static boolean erasing;
+    private String erasePair="";
     private final Library library;
     private final Ledger db;
     private final SharedPreferences prefs;
@@ -82,11 +85,32 @@ final class Analytics {
             return true;
         }
     }
+    /** Called on the bridge at confirmation time, before waiting for the I/O executor. */
+    String beginErase() {
+        synchronized(LOCK) {
+            String pair=identity();
+            if(pair.isEmpty() || erasing) return "ACCOUNT";
+            try {
+                // A single atomic DELETE. Legacy rows and reading marks stay local.
+                db.clear(false);
+            } catch(RuntimeException e) { return "storage"; }
+            erasePair=pair;
+            erasing=true;
+            cached=EMPTY; cachedPair="";
+            return "";
+        }
+    }
     private void push(String pair,JSONObject c) throws Exception {
         db.prune();
         for(;;) {
             JSONArray batch;
-            synchronized(LOCK) { check(pair); batch=db.batch(); }
+            synchronized(LOCK) {
+                check(pair);
+                // A running push may finish its current batch. Leave newer events
+                // queued until after the confirmed erase has run on this executor.
+                if(erasing) return;
+                batch=db.batch();
+            }
             if(batch.length()==0) return;
             confirm(request(c,"POST","/v1/events",new JSONObject().put("events",batch)));
             synchronized(LOCK) {
@@ -97,16 +121,21 @@ final class Analytics {
         }
     }
     String transfer(String action,String scope,OutputStream output) {
-        String pair=identity();
-        if(pair.isEmpty()) return "ACCOUNT";
+        boolean erase="erase".equals(action);
+        String pair;
+        synchronized(LOCK) {
+            pair=erase ? erasePair : identity();
+            if(pair.isEmpty()) return "ACCOUNT";
+            if(erase) erasePair=""; // Consume the confirmation even if the request fails.
+        }
         String failure="";
         try {
             if(action.equals("push") && db.count(false)==0) return "";
             JSONObject c=credentials(pair);
-            if(action.equals("erase")) {
+            if(erase) {
                 confirm(request(c,"DELETE","/v1/events",null));
                 synchronized(LOCK) {
-                    check(pair); db.clear(false); cached=EMPTY; cachedPair="";
+                    check(pair); cached=EMPTY; cachedPair="";
                     prefs.edit().remove("lastSent").apply();
                 }
             } else {
@@ -141,8 +170,14 @@ final class Analytics {
             String message=e.getMessage();
             failure=message!=null && message.matches("AUTH|ACCOUNT|NETWORK|CONFIG|TLS|SERVER|RATE|LIMIT|MISSING|UTF8")
                 ? message : "storage";
+            if(erase && !"AUTH".equals(failure)) failure="ERASE";
+        } finally {
+            if(erase) synchronized(LOCK) { erasing=false; }
         }
-        synchronized(LOCK) { if(identity().equals(pair)) error=failure; }
+        synchronized(LOCK) {
+            if(!identity().equals(pair)) return "ACCOUNT";
+            error=failure;
+        }
         return failure;
     }
 }

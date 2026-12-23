@@ -33,6 +33,10 @@ async function main(){
          const req=raw?JSON.parse(raw):{};requests.push(req);
          setTimeout(()=>{
            if(!raw&&cfg.type==='ha'){
+              if(window.nextFeed){
+                server.articles=window.nextFeed;window.nextFeed=null;
+                cfg.updated=Date.now();synced('');return;
+              }
              Object.assign(cfg,{saved:false,custom:false,type:''});synced('AUTH');return;
            }
            if(req.type==='github'&&req.repo==='user/read'){
@@ -64,7 +68,27 @@ async function main(){
    const click=k=>button(k).click();
    await page.locator('#card h1').waitFor();
    assert.equal(await page.locator('#card h1').innerText(),feed.articles[0].title);
-   const overflows=()=>page.evaluate(()=>Array.from(document.querySelectorAll('#head, #main, #card, #rail, #sheetBody, .story, nav, .entry, .pad, .learning, .learning summary, .learning dd, .reason')).filter(x=>x.scrollWidth>x.clientWidth+2).map(x=>x.id||x.className));
+   assert.equal(await button('why').count(),0,'Local articles cannot add a server recommendation badge');
+   const overflows=()=>page.evaluate(()=>Array.from(document.querySelectorAll('#head, #main, #card, #rail, #sheetBody, .story, nav, .entry, .pad, .learning, .learning summary, .learning dd, .reason, #rateBar, .seg, .actions, .quick')).filter(x=>x.scrollWidth>x.clientWidth+2).map(x=>x.id||x.className));
+   assert.deepEqual(await page.evaluate(()=>{
+     const el=document.createElement('p');
+     el.innerHTML=prose('10 GHz, 1 100 Kč, 10 % a 0,7 dB. <img>');
+     return [el.textContent,el.querySelectorAll('.quantity').length,el.querySelectorAll('img').length];
+   }),['10 GHz, 1 100 Kč, 10 % a 0,7 dB. <img>',4,0]);
+   const back=async()=>assert.equal(await page.evaluate(()=>goBack()),true);
+   const pressed=k=>button(k).getAttribute('aria-pressed');
+   const font=selector=>page.locator(selector).evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
+   const cardColor=()=>page.locator('#card').evaluate(el=>getComputedStyle(el).backgroundColor);
+   const paper=await cardColor(),normal=await font('article p');
+   await click('format');
+   const bodySize=await font('.bodyText');
+   await click('theme:night');await click('size:extra');
+   assert.deepEqual(await page.evaluate(()=>[mock.theme,mock.size]),['night','extra']);
+   assert.equal(await pressed('theme:night'),'true');
+   assert.notEqual(await cardColor(),paper);
+   assert.ok(await font('.bodyText')>bodySize);
+   await back();
+   assert.ok(await font('article p')>normal);
    assert.deepEqual(await overflows(),[]);
    for(const v of ['heart','kp','kn','np','nn']){
      await click('react:'+v);assert.equal(await button('react:'+v).getAttribute('aria-pressed'),'true');
@@ -72,6 +96,27 @@ async function main(){
    assert.equal(await page.locator('.pair .selected').count(),1);
    await click('react:nn');assert.equal(await page.locator('.pair .selected').count(),0);
    await click('detail');
+   assert.ok(await font('.bodyText')>bodySize);
+   await click('inlineFormat');
+   assert.equal(await pressed('size:extra'),'true');
+   await click('size:large');
+   const large=await font('.bodyText');
+   assert.ok(large>bodySize);await click('size:extra');assert.ok(await font('.bodyText')>large);
+   await click('size:normal');await click('theme:system');
+   await page.evaluate(()=>systemTheme(true));assert.notEqual(await cardColor(),paper);
+   await page.evaluate(()=>systemTheme(false));assert.equal(await cardColor(),paper);
+   await back();
+   assert.equal(await button('inlineFormat').getAttribute('aria-expanded'),'false');
+   assert.equal(await font('.bodyText'),bodySize);
+   assert.equal(await pressed('rate:heart'),'true');
+   await click('rate:heart');assert.equal(await pressed('react:heart'),'false');
+   await click('rate:heart');
+   await click('rate:kn');await click('rate:np');
+   assert.equal(await pressed('rate:kn'),'false');
+   assert.equal(await pressed('react:np'),'true');
+   assert.equal(await page.evaluate(()=>document.activeElement.dataset.act),'rate:np');
+   await click('rate:np');assert.equal(await pressed('react:np'),'false');
+   await click('rate:kp');
    assert.equal(await page.locator('.reason').count(),0,'Untrusted local feeds cannot present server recommendations');
    assert.equal(await page.locator('.learning[open]').count(),0);
    assert.match(await page.locator('.learning summary').innerText(),/Úroveň 3/);
@@ -85,12 +130,18 @@ async function main(){
    await page.locator('.learning summary').click();
    await click('answer');await click('grade:yes');
    assert.equal(await page.evaluate(()=>Object.values(saved)[0].level),1);
+   assert.equal(await pressed('rate:kp'),'true');
+   assert.equal(await page.locator('#dueDate').getAttribute('role'),'status');
    await click('link:0');assert.ok(await page.evaluate(()=>opened.startsWith('https://')));
    await click('close');
+   assert.equal(await pressed('react:kp'),'true');
+   await click('detail');await click('answer');
+   assert.equal(await button('grade:yes').count(),0,'A scheduled answer cannot be graded twice');
+   await back();
    await click('next');await click('detail');
    assert.equal(await page.locator('.learning, .reason').count(),0,'Legacy articles work with no metadata');
    assert.equal(await page.locator('.question').count(),1);
-   await click('close');await click('prev');
+   await click('answer');await click('grade:no');await click('returnCard');await click('prev');
    await click('topics');await click('topic:1');
    assert.equal(await page.evaluate(()=>deck.length),8);
    await click('page:library');await click('filter:saved');assert.equal(await page.locator('.entry').count(),1);
@@ -105,9 +156,20 @@ async function main(){
    }
    await page.locator('#q').fill('paprsek');
    assert.ok(await page.locator('.entry').count()>=1);
+   await click('filter:saved');await click('topics');await click('topic:1');
+   assert.equal(await page.locator('.entry').count(),1);
+   await click('open:0');await click('detail');await back();
+   assert.equal(await page.locator('#card h1').innerText(),feed.articles[0].title);
+   await back();
+   assert.equal(await page.locator('#q').inputValue(),'paprsek');
+   assert.equal(await pressed('filter:saved'),'true');
+   assert.equal(await button('topics').innerText(),'RF');
+   assert.equal(await page.locator('.entry b').textContent(),feed.articles[0].title);
    await click('open:0');await click('page:settings');await click('lang:en');
    assert.equal(await page.locator('h1').innerText(),'Settings');
-   assert.match(await page.locator('.version').textContent(),/0\.3\.0/);
+   assert.match(await page.locator('.version').textContent(),/0\.4\.0/);
+   assert.equal(await pressed('theme:system'),'true');
+   assert.equal(await pressed('size:normal'),'true');
    await click('connect');
    for(const type of ['smb','ha','github']){
      await click('type:'+type);assert.deepEqual(await overflows(),[]);
@@ -120,6 +182,46 @@ async function main(){
    await click('page:stats');
    assert.equal(await page.evaluate(()=>pulls),0);
    assert.equal(await button('pair').count(),1);
+   assert.match(await page.locator('.local').innerText(),/On this phone/);
+   assert.match(await page.locator('.local').innerText(),/Next review/);
+   assert.deepEqual(await page.locator('.local .numbers b').allTextContents(),['2','1','1']);
+   assert.equal(await page.locator('.tiles').count(),0);
+   assert.deepEqual(await overflows(),[]);
+   if(width===412){
+     // Advance only this browser page. Keep using the actual review dates saved by the app.
+     const nextDay=async()=>page.clock.setFixedTime(new Date(await page.evaluate(()=>Date.now()+86400000)));
+     await nextDay();await click('page:home');await click('page:stats');
+     assert.match(await button('reviewNow').innerText(),/Review now · 2/);
+     await click('reviewNow');
+     assert.equal(await page.locator('#sheet.quiz .question p').textContent(),feed.articles[0].question);
+     await click('answer');await click('grade:yes');
+     assert.equal(await button('afterGrade').innerText(),'Next question');
+     await click('afterGrade');
+     assert.equal(await page.locator('#sheet.quiz .question p').textContent(),feed.articles[1].question);
+     await click('answer');await click('grade:no');
+     assert.equal(await button('afterGrade').innerText(),'Finish review');
+     await click('afterGrade');
+     assert.match(await page.locator('.empty p').innerText(),/Next review/);
+     assert.deepEqual(await page.evaluate(()=>Object.values(saved).map(m=>m.level)),[2,0]);
+     await nextDay();await page.locator('#nav [data-act="page:library"]').click();
+     await click('filter:personal');await click('quick');
+     const firstBatch=await page.evaluate(()=>deck.map(a=>a.id));
+     assert.equal(firstBatch.length,5);assert.equal(new Set(firstBatch).size,5);
+     assert.equal(firstBatch[0],feed.articles[1].id,'Quick read starts with the due card');
+     assert.equal(await page.locator('#sheet.quiz').count(),1);
+     await click('answer');await click('grade:yes');await click('afterGrade');
+     for(let i=1;i<5;i++){
+       assert.equal(await page.evaluate(()=>current().id),firstBatch[i]);
+       await click('next');
+     }
+     assert.equal(await page.locator('.empty h1').innerText(),'Selection complete');
+     await click('quick');
+     const secondBatch=await page.evaluate(()=>deck.map(a=>a.id));
+     assert.equal(new Set([...firstBatch,...secondBatch]).size,10,'A second batch favours different cards');
+     await back();
+     assert.equal(await page.locator('#q').inputValue(),'');
+     assert.deepEqual(await page.evaluate(()=>[pulls,events.length]),[0,0]);
+   }
    const haFields=async secret=>{
      await page.locator('input[name=host]').fill('https://test.example.org');
      await page.locator('input[name=secret]').fill(secret);
@@ -165,6 +267,28 @@ async function main(){
      await haFields('allowed');await page.locator('#card h1').waitFor();
      await click('page:library');await click('filter:personal');
      assert.deepEqual(await page.evaluate(()=>selection().map(a=>a.id)),[feed.articles[0].id,feed.articles[3].id]);
+     await click('open:0');await click('why');
+     assert.match(await page.locator('#sheet.why .reason').innerText(),/similar to cards/);
+     await back();await back();
+     // The server ranks the current card last, with a new card ahead of the old next one.
+     await page.evaluate(newCard=>window.nextFeed=[newCard,data[1],data[0]],feed.articles[1]);
+     await click('reload');await page.waitForFunction(()=>!syncBusy);
+     assert.deepEqual(await page.locator('.entry b').allTextContents(),[1,3,0].map(i=>feed.articles[i].title));
+     await click('page:home');
+     assert.equal(await page.locator('#card h1').innerText(),feed.articles[0].title);
+     await click('next');assert.equal(await page.locator('#card h1').innerText(),feed.articles[1].title);
+     await click('prev');
+     // A full reload resumes the same card and keeps both new suggestions reachable.
+     await click('page:settings');await page.evaluate(()=>window.nextFeed=data);
+     await click('refresh');await page.locator('#card h1').waitFor();
+     assert.deepEqual(await page.evaluate(()=>deck.map(a=>a.id)),[0,1,3].map(i=>feed.articles[i].id));
+     assert.equal(await page.locator('#card h1').innerText(),feed.articles[0].title);
+     // A background sync reorders the unread tail without changing the open card.
+     await page.evaluate(()=>{window.nextFeed=[data[1],data[0],data[2]];sync('',true)});
+     await page.waitForFunction(()=>!syncBusy);
+     assert.equal(await page.locator('#card h1').innerText(),feed.articles[0].title);
+     await click('next');assert.equal(await page.locator('#card h1').innerText(),feed.articles[3].title);
+     await click('page:library');await click('filter:personal');
      for(const term of ['fazovani','mikrovlny']){
        await page.locator('#q').fill(term);assert.equal(await page.locator('.entry').count(),1);
      }

@@ -6,7 +6,10 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;'
 // Some WebView fonts lack scientific subscript and superscript characters.
 function prose(value){
  const sub='₀₁₂₃₄₅₆₇₈₉ᵢₙₜ',sup='⁰¹²³⁴⁵⁶⁷⁸⁹⁻';
- return esc(value).replace(/[₀-₉ᵢₙₜ]/g,c=>'<sub>'+'0123456789int'[sub.indexOf(c)]+'</sub>')
+ // Keep short quantities and units together without changing searchable text.
+ return esc(value).replace(/\d{1,4}(?: \d{3})?(?:[,.]\d{1,4})? (?:%|Kč|[kMGT]?Hz|dB[mic]?|[fpnumµkM]?s|[kMmunµ]?[VWAΩ]|[kmcµn]?m|°C|°)(?=$|[\s,.;:!?)/])/g,
+   part=>part.length<=13?'<span class="quantity">'+part+'</span>':part)
+   .replace(/[₀-₉ᵢₙₜ]/g,c=>'<sub>'+'0123456789int'[sub.indexOf(c)]+'</sub>')
    .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]/g,c=>'<sup>'+'0123456789−'[sup.indexOf(c)]+'</sup>');
 }
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -18,11 +21,29 @@ let page='home', mode='allCards', topic='', query='', modal='', syncBusy=false, 
 let analyticsOnly=false, pairingRequest=false, statsBusy=false, statsError='';
 let visit=null, touch=null, toastTimer, lastSync=0, previousVisit=null, confirmAction='', focusBefore=null;
 lang=cfg.lang||'cs';
+let libraryReturn=null, shown=36, visibleList=[], erasePending=false, manualRefresh=false;
+let recentSet=new Set();
+const stamp=ts=>new Date(ts).toLocaleString(lang==='cs'?'cs-CZ':'en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const isDue=a=>!!mark(a).due&&mark(a).due<=Date.now();
+function applyStyle(){
+ const root=document.documentElement;
+ root.dataset.theme=(cfg.theme==='night'||(cfg.theme!=='paper'&&cfg.systemNight))?'night':'paper';
+ root.dataset.size=cfg.size||'normal';
+ requestAnimationFrame(measureCard);
+}
+function measureCard(){
+ const el=$('#card');if(el)el.classList.toggle('long',el.scrollHeight>el.clientHeight+2);
+}
+function systemTheme(dark){cfg.systemNight=dark;applyStyle()}
 function readState(){
+ libraryReturn=null;visibleList=[];recentSet.clear();
  cfg=JSON.parse(api.status()); lang=cfg.lang||'cs';previousVisit=null;pendingFeed=false;readingFilter=null;
  data=JSON.parse(api.feed()).articles; marks=Object.assign(Object.create(null),JSON.parse(api.marks()));
  mode='allCards';topic='';query='';deck=data.slice();
  pos=Math.max(0,deck.findIndex(a=>a.id===cfg.last));
+ // Resume the current card without stranding the reader behind new suggestions.
+ if(serverFeed()&&pos>0){deck.unshift(deck.splice(pos,1)[0]);pos=0}
+ applyStyle();
 }
 function current(){return deck[pos]}
 function mark(a){return marks[a.id]||(marks[a.id]={})}
@@ -104,11 +125,24 @@ document.addEventListener('pointerup',e=>{
 function btn(action,label,cls='',attrs=''){return `<button type="button" class="${cls}" data-act="${action}" ${attrs}>${label}</button>`}
 function symbol(action,k,label,cls='',attrs=''){return btn(action,icon(k),cls,`aria-label="${esc(label)}" ${attrs}`)}
 function item(key,value){return `<div class="row"><span>${esc(key)}</span><strong>${esc(value)}</strong></div>`}
+function appearance(){
+ const choices=(key,values,selected)=>`<h3>${t(key)}</h3><div class="seg" role="group" aria-label="${t(key)}">${values.map(v=>btn(key+':'+v,t(v),v===selected?'chosen':'',`aria-pressed="${v===selected}"`)).join('')}</div>`;
+ return choices('theme',['paper','night','system'],cfg.theme||'system')+
+    choices('size',['normal','large','extra'],cfg.size||'normal');
+}
+function adjust(key,value){
+ cfg[key]=value;api.pref(key,value);applyStyle();
+ const wrap=modal?layer:main;
+ wrap.querySelectorAll('button[data-act^="'+key+':"]').forEach(b=>{
+   const selected=b.dataset.act===key+':'+value;
+   b.classList.toggle('chosen',selected);b.setAttribute('aria-pressed',String(selected));
+ });
+}
 function render(){
  document.documentElement.lang=lang;
  head.innerHTML=`<div class="brand">${logo}<b>Install Knowledge <em>the APP</em></b></div>`+
-   (page==='home'?btn('topics',`<span>${esc(topic||t(mode==='allCards'?'all':mode))}</span>${icon('down',17)}`,'select')+symbol('help','help',t('help'),'help'):
-    `<small>${t(page)}</small>`);
+   (page==='home'?btn('topics',`<span>${esc(topic||t(mode==='allCards'?'topics':mode))}</span>${icon('down',17)}`,'select')+symbol('help','help',t('help'),'help'):
+    (page==='library'&&cfg.saved&&cfg.custom?symbol('reload','refresh',t('openSource'),'round',syncBusy||statsBusy?'disabled':''):''));
  nav.innerHTML=pages.map(k=>btn('page:'+k,icon(k,22)+'<span>'+t(k)+'</span>',page===k?'active':'',page===k?'aria-current="page"':'')).join('');
  main.className=page; main.scrollTop=0;
  if(page==='home')renderCard();
@@ -120,27 +154,42 @@ function render(){
 function renderCard(){
  const a=current();
  if(!a){
-   main.innerHTML=`<div class="empty">${icon('check',48)}<h1>${t(deck.length?'end':'empty')}</h1>${btn('again',t(deck.length?'again':'reset'),'primary')}${btn('page:library',t('library'),'soft')}</div>`;return;
+   const review=mode==='due',quick=mode==='quick',next=upcoming(),remaining=review&&data.some(isDue);
+   main.innerHTML=`<div class="empty">${icon('check',48)}<h1>${t(review&&!remaining?'readyDone':quick?'quickEnd':deck.length?'end':'empty')}</h1>
+   ${review&&!remaining&&next?`<p>${t('nextDue')} · ${stamp(next)}</p>`:''}
+   ${review?(remaining?btn('filter:due',t('reviewAll'),'primary'):''):quick?btn('quick',t('another'),'primary'):btn('again',t(deck.length?'again':'reset'),'primary')}
+   ${btn('page:library',t('library'),'soft')}</div>`;return;
  }
  const min=Math.max(1,Math.ceil((a.body+' '+a.summary).split(/\s+/).length/200));
- main.innerHTML=`<section id="card">
-   <div class="hero">${plate(a)}<span class="tag">${esc(a.topic)}</span></div>
+ const study=learningOf(a),serverReason=recommendation(a)?a.recommendation.reason:'';
+ const why=serverReason?btn('why',icon('spark',16)+'<span>'+t('short_'+serverReason)+'</span>','why'):'';
+ main.innerHTML=`<section id="card" aria-labelledby="cardTitle">
+   <div class="hero">${plate(a)}<div class="coverTags"><span class="tag">${esc(a.topic)}</span>${why}</div></div>
    <div class="story">
     <article>
-     <div class="meta">${icon('timer',15)} ${min} min <i></i> ${String(pos+1).padStart(2,'0')} / ${String(deck.length).padStart(2,'0')}</div>
-     <h1>${prose(a.title)}</h1>
+     <div class="meta">${icon('timer',15)} ${min} min
+       ${study?`<i></i><span class="levelDots" aria-hidden="true">${[1,2,3].map(n=>'<b class="'+(n<=study.level?'filled':'')+'"></b>').join('')}</span>${t('level')} ${study.level}`:''}
+     </div>
+     <h1 id="cardTitle">${prose(a.title)}</h1>
      <p>${prose(a.summary)}</p>
-     ${btn('detail',t('read')+icon('right',18),'primary')}
+     <div class="actions">${btn('detail',t('read')+icon('right',18),'primary')}
+     ${isDue(a)?symbol('quiz','timer',t('reviewOpen'),'round dueNow'):btn('format','Aa','round format','aria-label="'+t('appearance')+'"')}</div>
     </article>
     <aside id="rail"></aside>
    </div>
    </section>
    <div class="pager">${symbol('prev','left',t('prev'),'prev',pos===0?'disabled':'')}
+    <div class="position" aria-live="polite">${String(pos+1).padStart(2,'0')} <span>/ ${String(deck.length).padStart(2,'0')}</span></div>
     <div class="progress" role="progressbar" aria-label="${t('reading')}" aria-valuenow="${pos+1}" aria-valuemin="1" aria-valuemax="${deck.length}"><i style="width:${100*(pos+1)/deck.length}%"></i></div>
     ${btn('next',t(pos===deck.length-1?'done':'next')+icon('right',18),'next')}
    </div>`;
  rail();
- const el=$('#card');el.classList.toggle('long',el.scrollHeight>el.clientHeight+2);
+ measureCard();
+}
+function reactionStrip(){
+ const m=mark(current());
+ const b=(v,k,cl,on)=>btn('rate:'+v,icon(k,20,on),cl+(on?' selected':''),`aria-label="${t(v)}" aria-pressed="${!!on}"`);
+ return `<footer id="rateBar" aria-label="${t('rating')}">${b('heart','heart','love',!!m.heart)}${['known','novel'].map((name,i)=>`<div class="${name}"><small>${t(name)}</small>${votes.slice(2*i,2*i+2).map(v=>b(v,'thumb',v[1]==='n'?'reverse':'',m.vote===v)).join('')}</div>`).join('')}</footer>`;
 }
 function rail(){
  const a=current();if(!a||!$('#rail'))return;
@@ -153,30 +202,40 @@ function react(v){
  const a=current(),m=mark(a);visit&&(visit.action=true);
  if(v==='heart'){m.heart=!m.heart;log('heart',m.heart?'on':'off');notice(m.heart?'like':'unlike')}
  else{m.vote=m.vote===v?'':v;log('vote',m.vote||'undo');notice(m.vote||'undo')}
+ const active=document.activeElement&&document.activeElement.dataset.act;
  save(a);rail();
+ const bar=$('#rateBar');if(bar)bar.outerHTML=reactionStrip();
+ if(active&&/^(react|rate):(kp|kn|np|nn|heart)$/.test(active))$('[data-act="'+active+'"]').focus({preventScroll:true});
 }
 let pendingFeed=false;
 function applyRefresh(){
  if(!pendingFeed||modal)return;
  pendingFeed=false;
  const previous=current()&&current().id;
+ visibleList=[];
  data=JSON.parse(api.feed()).articles;
  const ids=new Map(data.map(a=>[a.id,a]));
- // Preserve what is being read, including a card now marked as seen.
- deck=serverFeed() && mode==='personal'?selection():deck.map(a=>ids.get(a.id)).filter(Boolean);
- const listed=new Set(deck.map(a=>a.id));
- deck.push(...selection().filter(a=>!listed.has(a.id)));
+ const filter=readingFilter||{mode,topic,query};
+ const fresh=selection(filter);
+ const ranked=serverFeed()&&['personal','allCards'].includes(filter.mode);
+ const kept=ranked?deck.slice(0,pos+1):deck;
+ const prefix=kept.map(a=>ids.get(a.id)).filter(Boolean);
+ const listed=new Set(prefix.map(a=>a.id));
+ deck=filter.mode==='quick'?prefix:prefix.concat(fresh.filter(a=>!listed.has(a.id)));
  const i=deck.findIndex(a=>a.id===previous);
- pos=i>=0?i:Math.min(pos,Math.max(0,deck.length-1));
+ pos=i>=0?i:Math.min(kept.slice(0,pos).filter(a=>ids.has(a.id)).length,Math.max(0,deck.length-1));
+ return !!previous&&!ids.has(previous);
 }
 function advance(step,by){
  if(modal||page!=='home'||pos+step<0||pos+step>deck.length)return;
  const last=visit; tick(true);
  if(last && last.total<2000 && !last.action && step>0)log('skip',by);
  if(current())log(step>0?'next':'back',by);
- applyRefresh();pos=Math.min(deck.length,pos+step);
+ const removed=applyRefresh();
+ if(!removed||step<0)pos=Math.max(0,Math.min(deck.length,pos+step));
+ if(step>0&&mode==='due')while(current()&&!isDue(current()))pos++;
  if(!current())log('end',mode,{},null);
- renderCard();start();if(mode==='due'&&current())askRecall();
+ renderCard();start();if(current()&&(mode==='due'||mode==='quick'&&isDue(current())))askRecall();
 }
 let readingFilter;
 function go(name){
@@ -184,12 +243,17 @@ function go(name){
  if(page==='library' && name!=='library' && readingFilter){
    ({mode,topic,query}=readingFilter);readingFilter=null;
  }
- if(name==='library' && page!=='library')readingFilter={mode,topic,query};
+ if(name==='library' && page!=='library'){
+   readingFilter={mode,topic,query};
+   if(libraryReturn)({mode,topic,query,shown}=libraryReturn);
+   else{mode=mode==='quick'?'personal':mode;topic='';query='';shown=36}
+ }
  applyRefresh();
  const enteringStats=name==='stats'&&page!=='stats';
  log('menu',name,{},null);page=name;
  if(page==='stats'||page==='settings')cfg=JSON.parse(api.status());
  render();
+ if(name==='library'&&libraryReturn)main.scrollTop=libraryReturn.scroll;
  if(enteringStats)sendStats();
 }
 function show(kind,title,html){
@@ -198,10 +262,10 @@ function show(kind,title,html){
  modal=kind;layer.hidden=false;
  $('#shell').setAttribute('inert','');
  layer.innerHTML=`<section id="sheet" class="${kind}" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
- <div class="sheetHead"><h2 id="modalTitle">${esc(title)}</h2>${symbol('close','close',t('close'),'round')}</div>
- <div id="sheetBody">${html}</div></section>`;
+  <div class="sheetHead"><h2 id="modalTitle">${esc(title)}</h2>${kind==='detail'||kind==='quiz'?btn('inlineFormat','Aa','format','aria-label="'+t('appearance')+'" aria-expanded="false"'):''}${symbol('close','close',t('close'),'round')}</div>
+  <div id="sheetBody">${kind==='detail'||kind==='quiz'?'<div id="inlineStyle" hidden>'+appearance()+'</div>':''}${html}</div>${kind==='detail'?reactionStrip():''}</section>`;
  $('#sheetBody').addEventListener('scroll',()=>{interact();depth()},{passive:true});
- $('#sheet .round').focus({preventScroll:true});depth();
+ $('#sheet .round').focus({preventScroll:true});start();depth();
 }
 function hide(resume=true){
  if(!modal)return;
@@ -209,7 +273,24 @@ function hide(resume=true){
  if(focusBefore && focusBefore.isConnected)focusBefore.focus({preventScroll:true});
  if(resume)start();
 }
-function goBack(){if(modal){hide();return true}if(page!=='home'){go('home');return true}return false}
+function goBack(){
+ if(modal){
+   if($('#inlineStyle')&&!$('#inlineStyle').hidden)toggleStyle();
+   else hide();
+   return true;
+ }
+ if(page!=='home'){go('home');libraryReturn=null;return true}
+ if(libraryReturn){go('library');return true}
+ return false;
+}
+function toggleStyle(){
+ const el=$('#inlineStyle');
+ el.hidden=!el.hidden;
+ $('[data-act="inlineFormat"]').setAttribute('aria-expanded',String(!el.hidden));
+ const body=$('#sheetBody');
+ if(!el.hidden){el.dataset.previous=body.scrollTop;body.scrollTop=0}
+ else body.scrollTop=Number(el.dataset.previous||0);
+}
 const skills=['interpret','calculate','diagnose','compare','explain','design'];
 const reasons=['mix','discover','interest','advance','practice','review'];
 function term(value,limit){
@@ -258,39 +339,54 @@ function detail(){
  ${question(a)}<h3>${t('sources')}</h3>${a.sources.map((s,i)=>btn('link:'+i,`<span>${esc(s.title)}<small>${esc(new URL(s.url).hostname)}</small></span>${icon('ext',19)}`,'sourceLink')).join('')}`);
 }
 function askRecall(){
+ if(visit)visit.action=true;
  log('question');show('quiz',t('review'),question(current()));
 }
 function question(a){
  const m=mark(a);
  return `<section class="question"><h3>${t('quiz')}</h3><p>${prose(a.question)}</p><div id="solution">${btn('answer',t('check'),'soft')}</div>
- <small id="dueDate">${m.due?t('scheduled')+' · '+date(m.due):''}</small></section>`;
+ <small id="dueDate">${m.due&&!isDue(a)?t('scheduled')+' · '+stamp(m.due):''}</small></section>`;
 }
 function reveal(){
- const a=current(); log('answer');
- $('#solution').innerHTML=`<p class="solution">${prose(a.answer)}</p>`+
-  (mark(a).due>Date.now()?'':`<div class="inline">${btn('grade:no',t('no'),'soft')+btn('grade:yes',t('yes'),'primary')}</div>`);
+ const a=current();if(!a||!$('#solution')||$('#solution .solution'))return;
+ log('answer');
+ $('#solution').innerHTML=`<p class="solution" tabindex="-1">${prose(a.answer)}</p>`+
+   (mark(a).due>Date.now()?'':`<div class="inline">${btn('grade:no',t('no'),'soft')+btn('grade:yes',t('yes'),'primary')}</div>`);
+ $('#solution .solution').focus({preventScroll:true});
+ $('#solution').scrollIntoView({block:'nearest'});
 }
 function grade(yes){
- const a=current(),m=mark(a);if(m.due>Date.now())return;
+ const a=current(),m=mark(a);if(m.due>Date.now()||!$('#solution .inline'))return;
  m.level=yes?Math.min(5,(m.level||0)+1):0;
  m.due=Date.now()+[1,1,3,7,14,30][m.level]*86400000;save(a);log('recall',yes?'yes':'no');
- $('#solution .inline').remove();$('#dueDate').textContent=t('scheduled')+' · '+date(m.due);
+ $('#solution .inline').remove();
+ const due=$('#dueDate');
+ due.textContent=t('scheduled')+' · '+stamp(m.due);
+ due.setAttribute('role','status');
+ const next=mode==='due'?(deck.slice(pos+1).some(isDue)?'reviewNext':'reviewDone'):(pos===deck.length-1?'done':'next');
+ due.insertAdjacentHTML('afterend','<div class="answerActions">'+btn('afterGrade',t(next)+icon('right',17),'primary')+btn('returnCard',t('backCard'),'subtle')+'</div>');
+ $('.answerActions button').focus({preventScroll:true});
+ $('.answerActions').scrollIntoView({block:'nearest'});
+ renderCard();
 }
-function match(a){
- const m=mark(a);
- return (!topic||a.topic===topic) && (mode==='allCards'||mode==='personal'||mode==='saved'&&m.heart||mode==='newCards'&&!m.seen||mode==='due'&&m.due&&m.due<=Date.now())
-  && (!query||norm(searchText(a)).includes(norm(query)));
+function upcoming(items=data){
+ const times=items.map(a=>mark(a).due).filter(ts=>ts>Date.now());
+ return times.length?Math.min(...times):0;
 }
 function serverFeed(){return cfg.custom&&cfg.type==='ha'}
-function selection(){
- const items=data.filter(match);
- if(mode!=='personal'||serverFeed())return items;
+function selection(filter={mode,topic,query}){
+ const active=filter.mode,q=norm(filter.query.trim());
+ const items=data.filter(a=>(!filter.topic||a.topic===filter.topic)&&(!q||norm(searchText(a)).includes(q)));
+ if(active==='due')return items.filter(isDue).sort((a,b)=>mark(a).due-mark(b).due);
+ if(active==='saved')return items.filter(a=>mark(a).heart);
+ if(active==='newCards')return items.filter(a=>!mark(a).seen);
+ if(active!=='personal'||serverFeed())return items;
  const weights=new Map();
  for(const a of data){
    const m=mark(a);
    if(!m.vote&&!m.heart)continue;
    const w=weights.get(a.topic)||{points:0,count:0};
-   w.points+=(m.heart?2:0)+({kp:1,kn:-1,np:2,nn:-1}[m.vote]||0);
+   w.points+=m.heart?2:({kp:1,kn:0,np:1.5,nn:-1}[m.vote]||0);
    w.count++;weights.set(a.topic,w);
  }
  const score=a=>{const w=weights.get(a.topic);return (mark(a).seen?0:5)+(w?w.points/(w.count+2):0)};
@@ -303,29 +399,61 @@ function selection(){
  }
  return out;
 }
+function startQuick(){
+ const ranked=selection({mode:'personal',topic:'',query:''});
+ const due=selection({mode:'due',topic:'',query:''});
+ const fresh=ranked.filter(a=>!mark(a).seen);
+ const prior=ranked.filter(a=>mark(a).seen&&!isDue(a));
+ const order=[...new Set([...due.slice(0,1),...fresh,...prior,...due.slice(1)])];
+ const pick=order.filter(a=>!recentSet.has(a.id)).concat(order.filter(a=>recentSet.has(a.id))).slice(0,5);
+ if(recentSet.size+pick.length>=data.length)recentSet.clear();
+ pick.forEach(a=>recentSet.add(a.id));
+ openSelection(0,pick,true);
+}
 function filters(){
- return ['allCards','personal','saved','newCards','due'].map(k=>btn('filter:'+k,t(k),'chip '+(mode===k?'chosen':''))).join('');
+ return ['allCards','personal','saved','newCards','due'].map(k=>btn('filter:'+k,t(k)+(k==='due'&&data.some(isDue)?' · '+data.filter(isDue).length:''),'chip '+(mode===k?'chosen':''),'aria-pressed="'+(mode===k)+'"')).join('');
 }
 function topics(){
  const topics=[...new Set(data.map(a=>a.topic))];
- show('topics',t('selectTopic'),`<div class="chips">${filters()}</div>`+['',...topics].map((s,i)=>btn('topic:'+i,`<span>${esc(s||t('all'))}</span><b>${s?data.filter(a=>a.topic===s).length:data.length}</b>`,'topicRow '+(topic===s?'chosen':''))).join(''));
+ show('topics',t('selectTopic'),`<div class="chips">${filters()}</div>`+['',...topics].map((s,i)=>btn('topic:'+i,`<span>${esc(s||t('all'))}</span><b>${s?data.filter(a=>a.topic===s).length:data.length}</b>`,'topicRow '+(topic===s?'chosen':''),'aria-pressed="'+(topic===s)+'"')).join(''));
  log('menu','topics',{},null);
 }
 function library(){
- main.innerHTML=`<div class="pad"><h1>${t('library')}</h1><label class="search">${icon('search',20)}<input type="search" id="q" placeholder="${t('search')}" aria-label="${t('search')}" value="${esc(query)}"></label>
- <div class="chips">${filters()}</div>${btn('topics',esc(topic||t('all'))+icon('down',16),'subtle')}<div id="list"></div></div>`;
- $('#q').addEventListener('input',e=>{query=e.target.value;list()});
- $('#q').addEventListener('change',()=>log('search',query?'query':'clear',{},null));list();
+ main.innerHTML=`<div class="pad"><h1>${t('library')}</h1>
+ <div id="shortcuts"></div><label class="search">${icon('search',20)}<input type="search" id="q" placeholder="${t('search')}" aria-label="${t('search')}" value="${esc(query)}"></label>
+ <div class="chips">${filters()}</div><div class="listHead">${btn('topics','<span>'+esc(topic||t('all'))+'</span>'+icon('down',16),'subtle')}<small id="count" role="status"></small></div><div id="list"></div></div>`;
+ $('#q').addEventListener('input',e=>{query=e.target.value;list(36)});
+ $('#q').addEventListener('change',()=>log('search',query?'query':'clear',{},null));
+ list(shown);
 }
 function list(limit=36){
  const items=selection();
- $('#list').innerHTML=(mode==='personal'?'<p class="hint">'+(serverFeed()?t('rankedHint')+(cfg.account?' · '+esc(cfg.account):''):t('personalHint'))+'</p>':'')+(items.slice(0,limit).map((a,i)=>btn('open:'+i,`<div class="mini">${plate(a)}</div><span><small>${esc(a.topic)}${mark(a).due?' · '+date(mark(a).due):''}</small><b>${prose(a.title)}</b></span>${mark(a).heart?icon('heart',17,true):''}`,'entry')).join('')||
- `<p>${t(mode==='due'?'emptyDue':'empty')}</p>${btn('reset',t('reset'),'soft')}`)+(items.length>limit?btn('more:'+(limit+36),t('more'),'soft'):'');
+ shown=limit;visibleList=items.slice(0,limit);
+ const next=upcoming(),ready=data.filter(isDue).length,n=Math.min(5,data.length);
+ const intro=$('#shortcuts');
+ intro.innerHTML=!topic&&!query&&['allCards','personal'].includes(mode)&&n?
+    btn('quick',`<span class="miniStack">${icon('stack',27)}</span><span><b>${t('quickTitle')}</b><small>${t('quick')} · ${n} ${t(n===1?'cardOne':n<5?'cardFew':'cardMany')}</small></span>${icon('right',21)}`,'quick'):'';
+ $('#count').textContent=t('results')+' · '+items.length;
+ const empty=mode==='due'&&!query&&!topic&&!ready?(next?`<b>${t('readyDone')}</b><br>${t('nextDue')} · ${stamp(next)}`:t('emptyDue')):t('noMatches');
+ $('#list').innerHTML=(mode==='personal'?'<p class="hint">'+(serverFeed()?t('rankedHint'):t('personalHint'))+'</p>':'')+(visibleList.map((a,i)=>{
+   const m=mark(a),info=learningOf(a),label=isDue(a)?t('reviewReady'):m.due?stamp(m.due):info?t('level')+' '+info.level:'';
+   return btn('open:'+i,`<div class="mini">${plate(a)}</div><span><small>${esc(a.topic)}${label?' · '+esc(label):''}</small><b>${prose(a.title)}</b></span>${m.heart?icon('heart',17,true):''}`,'entry');
+ }).join('')||`<p class="none">${empty}</p>${btn('reset',t('reset'),'soft')}`)+(items.length>limit?btn('more:'+(limit+36),t('more'),'soft'):'');
 }
-function openSelection(i){
- tick(true);hide(false);readingFilter=null;deck=selection();pos=i;page='home';
+function openSelection(i,items=selection(),quick=false){
+ if(page==='library')libraryReturn={mode,topic,query,shown,scroll:main.scrollTop};
+ else if(!quick)libraryReturn=null;
+ tick(true);hide(false);readingFilter=null;
+ if(quick){mode='quick';topic='';query=''}
+ deck=items;pos=i;page='home';
  log('select',mode);render();
- if(mode==='due'&&current())askRecall();
+ if(current()&&(mode==='due'||quick&&isDue(current())))askRecall();
+}
+function openListed(i){
+ const a=visibleList[i];if(!a)return;
+ const items=selection(),index=items.findIndex(b=>b.id===a.id);
+ if(index<0){list(shown);return}
+ openSelection(index,items);
 }
 
 let report;
@@ -350,8 +478,9 @@ function resetDeniedFeed(error){
  render();notice('AUTH');return true;
 }
 function onStats(error){
+ const erasing=erasePending;erasePending=false;
  statsBusy=false;statsError=error||'';
- if(resetDeniedFeed(error))return;
+ if(resetDeniedFeed(error)){if(erasing)notice('ERASE');return}
  refreshPanel();
  if(error&&page!=='stats'&&page!=='settings')notice(error);
 }
@@ -379,8 +508,17 @@ function legacyPanel(){
   ${cfg.paired?btn('migrate',t('migrate'),'soft',disabled):''}
   ${btn('clearLegacy',t('clearLegacy'),'warning',disabled)}</section>`;
 }
+function progressPanel(){
+ const seen=data.filter(a=>mark(a).seen).length;
+ const count=data.filter(isDue).length,next=upcoming();
+ const numbers=[['visited',seen],['rated',data.filter(a=>mark(a).vote).length],['saved',data.filter(a=>mark(a).heart).length]];
+ return `<section class="local"><div class="listHead"><strong>${t('localProgress')}</strong><small>${seen} / ${data.length}</small></div>
+ <div class="progress"><i style="width:${100*seen/Math.max(1,data.length)}%"></i></div>
+ <div class="numbers">${numbers.map(([k,n])=>`<div><b>${n}</b><small>${t(k)}</small></div>`).join('')}</div>
+ ${count?btn('reviewNow',icon('timer',18)+t('reviewAll')+' · '+count+icon('right',17),'primary'):next?`<small>${t('nextDue')} · ${stamp(next)}</small>`:''}</section>`;
+}
 function stats(){
- const top='<div class="pad"><h1>'+t('stats')+'</h1>'+accountPanel(false);
+ const top='<div class="pad"><h1>'+t('stats')+'</h1>'+progressPanel()+accountPanel(false);
  if(!cfg.paired){report=null;main.innerHTML=top+'</div>';return}
  report=JSON.parse(api.summary()||'{}')||{};
  report.rows=Object.assign(Object.create(null),report.rows);
@@ -403,7 +541,7 @@ function toggle(k,title){
 }
 function settings(){
  const busy=syncBusy||statsBusy;
- const source=(custom,label)=>btn('use:'+(custom?'1':'0'),esc(label)+(cfg.custom===custom?icon('check',19):''),'topicRow '+(cfg.custom===custom?'chosen':''),busy?'disabled':'');
+ const source=(custom,label)=>btn('use:'+(custom?'1':'0'),esc(label)+(cfg.custom===custom?icon('check',19):''),'topicRow '+(cfg.custom===custom?'chosen':''),'aria-pressed="'+(cfg.custom===custom)+'" '+(busy?'disabled':''));
  main.innerHTML=`<div class="pad"><h1>${t('settings')}</h1>
  <h3>${t('source')}</h3><section class="box">
  ${source(false,t('starter'))}
@@ -416,8 +554,9 @@ function settings(){
  ${cfg.saved?toggle('auto','auto'):''}
  ${cfg.saved||cfg.damaged?btn('forget',t('remove'),'warning',busy?'disabled':''):''}</section>
  <h3>${t('analytics')}</h3>${accountPanel(true)}${legacyPanel()}
- <h3>${t('lang')}</h3><div class="seg">${['cs','en'].map(l=>btn('lang:'+l,l==='cs'?'Čeština':'English',lang===l?'chosen':'')).join('')}</div>
- <small class="version">Install Knowledge the APP · Android 0.3.0</small></div>`;
+ <h3>${t('appearance')}</h3><section class="box look">${appearance()}</section>
+ <h3>${t('lang')}</h3><div class="seg">${['cs','en'].map(l=>btn('lang:'+l,l==='cs'?'Čeština':'English',lang===l?'chosen':'','aria-pressed="'+(lang===l)+'"')).join('')}</div>
+ <small class="version">Install Knowledge the APP · Android 0.4.0</small></div>`;
 }
 function form(type,only=false){
  connectType=type;analyticsOnly=only;
@@ -446,6 +585,8 @@ function sync(raw='',automatic=false,only=false){
 }
 function synced(error){
  syncBusy=false;
+ const manual=manualRefresh;manualRefresh=false;
+ const reload=$('[data-act="reload"]');if(reload)reload.disabled=false;
  const only=pairingRequest;pairingRequest=false;
  if(error){
   if(resetDeniedFeed(error))return;
@@ -454,7 +595,7 @@ function synced(error){
    $('#failure').textContent=t(error);
    layer.querySelectorAll('button,input').forEach(el=>el.disabled=false);
   }else if(page==='settings'||page==='stats'){refreshPanel();if(only)notice(error)}
-  else if(!autoSync)notice(error);
+  else if(!autoSync||manual)notice(error);
   return;
  }
  statsError='';
@@ -464,7 +605,7 @@ function synced(error){
  }
  if(autoSync){
    cfg=JSON.parse(api.status());pendingFeed=true;
-   if(serverFeed()){
+    if(serverFeed()||manual){
      const previous=current()&&current().id;
      const allowed=JSON.parse(api.feed()).articles;
      const ids=new Set(allowed.map(a=>a.id));
@@ -477,11 +618,11 @@ function synced(error){
    }
    if(!modal && page!=='home'){
      applyRefresh();
-     if(page==='library')list();
+      if(page==='library'){const y=main.scrollTop;library();main.scrollTop=manual?0:y}
      if(page==='settings')settings();
      if(page==='stats'){stats();sendStats()}
    }
-   notice('updated');return;
+    notice(manual&&serverFeed()&&page==='home'?'rankReady':'updated');return;
  }
  pendingFeed=false;tick(true);hide(false);api.select(true);readState();
  page='home';render();log('sync',cfg.type);notice('connectedOK');
@@ -500,16 +641,30 @@ function handle(action){
  case 'next':advance(1,'button');break;
  case 'prev':advance(-1,'button');break;
  case 'again':if(!deck.length){mode='allCards';topic='';query='';deck=data.slice()}pos=0;render();break;
+ case 'format':show('format',t('appearance'),appearance()+'<p class="bodyText">'+prose(current().summary)+'</p>');break;
+ case 'inlineFormat':toggleStyle();break;
+ case 'theme':case 'size':adjust(k,v);break;
+ case 'why':show('why',t('why'),recommendation(current())+btn('detail',t('read'),'primary'));break;
+ case 'quiz':askRecall();break;
+ case 'afterGrade':hide(false);advance(1,'button');break;
+ case 'returnCard':hide();break;
+ case 'quick':startQuick();break;
+ case 'reviewNow':mode='due';topic='';query='';openSelection(0);break;
+ case 'reload':
+   if(!syncBusy&&!statsBusy){manualRefresh=true;$('[data-act="reload"]').disabled=true;notice('working');sync('',true)}break;
  case 'topics':topics();break;
  case 'topic':topic=['',...new Set(data.map(a=>a.topic))][Number(v)];
-   mode='allCards';query='';log('filter',topic?'topic/'+topic:'all',{},null);
-   if(page==='library'){hide(false);library()}else openSelection(0);break;
- case 'filter':mode=v;topic='';query='';log('filter',v,{},null);
-   if(page==='library'){hide(false);library()}else openSelection(0);break;
- case 'reset':topic='';mode='allCards';query='';library();break;
- case 'more':list(Number(v));break; case 'open':openSelection(Number(v));break;
+   if(page!=='library'){mode='allCards';query=''}
+   log('filter',topic?'topic/'+topic:'all',{},null);
+   if(page==='library'){hide(false);shown=36;library()}else openSelection(0);break;
+ case 'filter':mode=v;
+   if(page!=='library'){topic='';query=''}
+   log('filter',v,{},null);
+   if(page==='library'){hide(false);shown=36;library()}else openSelection(0);break;
+ case 'reset':topic='';mode='allCards';query='';shown=36;library();break;
+ case 'more':list(Number(v));break; case 'open':openListed(Number(v));break;
  case 'page':go(v);break;
- case 'react':react(v);break;
+ case 'rate':case 'react':react(v);break;
  case 'detail':detail();break;
  case 'link':log('source',v);api.open(current().sources[Number(v)].url);break;
  case 'answer':reveal();break;
@@ -539,7 +694,7 @@ function handle(action){
    if(confirmAction==='forget'){api.forget();readState();syncError=''}
    if(confirmAction==='unpair'){api.unpair();readState();report=null;statsError='';syncError=''}
    if(confirmAction==='clearLegacy')api.clearLegacy();
-   if(confirmAction==='erase'){sendStats('eraseEvents');break}
+   if(confirmAction==='erase'){erasePending=true;sendStats('eraseEvents');break}
    if(confirmAction==='migrate'){sendStats('migrate');break}
    refreshPanel();break;
  case 'export':api.exportEvents();break;
@@ -558,5 +713,5 @@ document.addEventListener('keydown',e=>{
  if(e.key==='ArrowRight')advance(1,'keyboard');
  if(e.key==='ArrowLeft')advance(-1,'keyboard');
 });
-window.addEventListener('resize',()=>{const el=$('#card');if(el)el.classList.toggle('long',el.scrollHeight>el.clientHeight+2)});
+window.addEventListener('resize',measureCard);
 readState();render();if(api.ready)api.ready();log('open');maybeRefresh();

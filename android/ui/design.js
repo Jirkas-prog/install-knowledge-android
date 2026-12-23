@@ -1,5 +1,7 @@
 'use strict';
 const shapes={
+ spark:'<path d="M12 2c1 7 3 9 10 10-7 1-9 3-10 10-1-7-3-9-10-10 7-1 9-3 10-10Z"/>',
+ stack:'<path d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/>',
  heart:'<path d="M20.5 5.5a5.3 5.3 0 0 0-7.5 0l-1 1-1-1a5.3 5.3 0 0 0-7.5 7.5l8.5 8 8.5-8a5.3 5.3 0 0 0 0-7.5Z"/>',
  thumb:'<path d="M7.5 10 12 3q.7-1 1.8-.5 2 .8 1.1 4L14.2 9H20a2 2 0 0 1 1.9 2.6L19.6 19a2.8 2.8 0 0 1-2.7 2H10a5 5 0 0 1-2.5-.8ZM2 10h5.5v11H2z"/>',
  home:'<path d="M3 4.5q4-1.6 9 1.6 5-3.2 9-1.6v14Q17 17 12 20q-5-3-9-1.5zM12 6v14"/>',
@@ -19,40 +21,177 @@ const shapes={
 function icon(k,size=23,filled=false){return '<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="'+(filled?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">'+shapes[k]+'</svg>'}
 const logo='<svg aria-hidden="true" width="38" height="38" viewBox="0 0 44 44"><rect width="44" height="44" rx="14" fill="#143a40"/><circle cx="29" cy="12.5" r="4.3" fill="#ffb772"/><path fill="#fffbed" d="M5 18L21 22L38 12L24 28L14 34L17 26Z"/><path fill="#60cfb1" d="M17 26L38 12L24 28L14 34Z"/></svg>';
 function plate(a){
- let seed=7;for(const c of a.id)seed=(seed*31+c.charCodeAt(0))%65521;
- const rand=()=>((seed=seed*16807%2147483647)/2147483647);
- const type=a.topic==='RF'?0:1+seed%3;
- const [base,back,ink,glow]=[['#0d3440','#295c63','#80dcca','#ffb46f'],['#472f47','#9a514a','#ffd598','#f37453'],['#1b3853','#3d6593','#b2e3ed','#f5ba66'],['#163f37','#426d52','#c2e8b3','#ffc776']][type];
- let s='<svg class="art" preserveAspectRatio="xMidYMid slice" viewBox="0 0 420 184" aria-hidden="true"><rect width="420" height="184" fill="'+base+'"/>';
- const circle=(x,y,r,f)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+f+'"/>';
- const line=(d,f,w=1,o=1)=>'<path d="'+d+'" stroke="'+f+'" stroke-width="'+w+'" opacity="'+o+'" fill="none"/>';
- for(let i=0;i<80;i++)s+=circle(rand()*420,rand()*184,rand()*.85+.12,i%3?ink:glow);
- if(type===0){
-   const tilt=seed%20;
-   s+='<g opacity=".32">';
-   for(let i=-1;i<17;i++)s+=line('M'+i*28+' 0v184',back);
-   for(let i=0;i<8;i++)s+=line('M0 '+i*28+'h420',back);
-   s+='</g>';
-   for(let i=0;i<9;i++)s+=line('M-28 '+(151+i*6)+'Q132 '+(72+i*3)+' 259 '+(159+i*3)+'T470 119',ink,.8,.36);
-   s+=circle(316,56,30,glow);
-   for(let i=0;i<4;i++)s+=line('M'+(277-i*10)+' 56a'+(39+i*10)+' '+(39+i*10)+' 0 0 1 '+(78+i*20)+' 0',glow,.75,.45);
-   s+='<g transform="translate(152 110) rotate('+(-30+tilt/3)+')">';
-   for(let i=1;i<6;i++)s+=line('M'+(20+i*20)+' -'+(6+i*10)+'q'+(12+i*4)+' '+(6+i*10)+' 0 '+(12+i*20),ink,1.4,.95-i*.105);
-   s+='<path d="M0 -63 Q-90 0 0 63Q-25 0 0-63" fill="'+ink+'"/><path d="M0 -63 Q-25 0 0 63Q26 0 0-63" fill="'+back+'"/>';
-   for(let i=-2;i<=2;i++)s+=line('M-2 -60Q'+(i*11)+' 0 -2 60',ink,1,.65);
-   s+=line('M-6 -44L34 0L-6 44M-18 0H35','#fff4d8',1.8)+circle(34,0,4,glow)+'</g>';
-   s+='<path d="M109 130L83 193H101L121 145L144 192H158L125 128Z" fill="'+ink+'"/>'+circle(117,131,8,base)+circle(117,131,4,glow);
- } else if(type===1 || type===3){
-   s+=circle(245+rand()*65,67,47,glow);
-   for(let j=0;j<5;j++){
-     let d='M-10 200';for(let i=-1;i<45;i++){let y=89+j*17+Math.sin(i/5+j*2)*22+Math.sin(i*.27+j)*9+rand()*5;d+='L'+i*10+' '+y}
-     s+='<path d="'+d+'L440 200Z" fill="'+(j%2?base:back)+'" stroke="'+ink+'" stroke-width=".8"/>';
-     for(let i=1;i<6;i++)s+='<g transform="translate(0 '+(i*3)+')">'+line(d,ink,.55,.3)+'</g>';
+ // Classify locally. Only fixed drawing instructions and numbers enter the SVG.
+ // The server namespaces IDs, so the artwork follows subject and title instead.
+ const fold=value=>typeof value==='string'?value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase():'';
+ const topic=fold(a.topic), title=fold(a.title);
+ const clues=topic+' '+title+' '+(Array.isArray(a.tags)?a.tags.slice(0,12).map(fold).join(' '):'');
+ let hash=7;
+ for(const c of topic+title)hash=(hash*31+c.charCodeAt(0))%65521;
+ let motif, tone, variant=0;
+ if(/\brf\b|radiofrek|antenn|anten[ay]|mikrovln|radar|\bvna\b|radio frequency|spektralni analy|spectrum analy/.test(clues)){
+   tone=0;
+   if(/paprsek|svazk|anten|beam|radar/.test(clues))motif='dish';
+   else if(/zesilovac|lna\b|filtr|jitter|vzorkov|adc\b|zrcadl|kvadratur|\bmodulac|amplifier/.test(clues)){
+     motif='chip';tone=/jitter|vzorkov|adc\b/.test(clues)?2:/lna\b|filtr|zesilovac|amplifier/.test(clues)?3:0;
+     variant=tone===3?3:tone===0?2:0;
+   }else{
+     motif='scope';
+     variant=/odraz|reflektometr|reflectometr/.test(clues)?1:/zpozden|delay|phase|fazov/.test(clues)?2:0;
+     if(/\bsum|noise/.test(clues))variant=4;
+     tone=variant===4?1:variant===1?2:0;
    }
- } else {
-   s+=circle(198,101,46,glow);
-   for(let i=0;i<13;i++)s+='<ellipse cx="198" cy="101" rx="'+(69+10*i)+'" ry="'+(11+4*i)+'" transform="rotate('+(i*3-36)+' 198 101)" stroke="'+ink+'" stroke-width=".85" fill="none" opacity=".8"/>';
-   s+=circle(298,59,13,ink)+circle(139,134,9,back);
+ }else if(/hudb|music|zvuk|akusti|audio|sound/.test(clues)){
+   motif='scope';tone=1;variant=3;
+ }else if(/vesmir|astronom|hvezd|planet|kosm|space|paralax|galax|mapy|mapov|zemepis|geograf|geograph|navigac/.test(clues)){
+   motif='orbit';variant=/mapy|mapov|zemepis|geograf|geograph|navigac/.test(clues)?1:0;tone=variant?3:2;
+ }else if(/^(klima|climate|zeme\b|earth|geolog|prirod|art\b|umeni|krajina)|\bmore\b|ocean|zemetres|wave|vln[aeuy]/.test(clues)){
+   motif='land';variant=/klima|climate|zemetres|geolog|zeme\b|prirod/.test(topic)?1:0;
+   tone=/klima|climate/.test(topic)?2:variant?3:1;
+ }else if(/statistik|statistic|ekonom|econom|finance|inflat|inflac|pravdepodobnost|procent|rozpocet|math|matemat/.test(clues)){
+   motif='chart';variant=/ekonom|econom|finance|inflat|inflac|rozpocet/.test(clues)?1:0;
+   tone=variant?3:/interval|prumer|average/.test(clues)?2:1;
+ }else if(/^(cas|time|projek|project|management)|hodin|sekund|clock|prutok|throughput/.test(clues)){
+   motif='clock';tone=/^(cas|time)|hodin|clock/.test(clues)?2:1;
+ }else if(/^(data|it\b|algorit|computer|informat)|programov|algorit|robot|pocitac|software|neural|machine learning/.test(clues)){
+   motif='chip';tone=/robot|algorit/.test(clues)?1:2;variant=1;
+ }else if(/uceni|pamet|learning|histor|literatur|pramen|jazyk|language|text|knih|cteni|reading/.test(clues)){
+   motif='book';tone=/histor|pramen/.test(topic)?1:/rozestup|za pul roku/.test(clues)?2:3;
+ }else{
+   motif=['orbit','book','clock','chart','land','chip'][hash%6];tone=(hash>>4)%4;
  }
- return s+'</svg>';
+ // Small bounded cache shared by the reader and library thumbnails. No feed data is retained.
+ const cache=plate.cache||(plate.cache=new Map()), id=motif+tone+variant;
+ if(cache.has(id))return cache.get(id);
+ const [base,back,ink,glow]=[['#0d3440','#295c63','#80dcca','#ffb46f'],['#472f47','#9a514a','#ffd598','#f37453'],
+   ['#1b3853','#3d6593','#b2e3ed','#f5ba66'],['#163f37','#426d52','#c2e8b3','#ffc776']][tone];
+ const paper='#fff4d8';
+ const circle=(x,y,r,f)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+f+'"/>';
+ const fill=(d,f)=>'<path d="'+d+'" fill="'+f+'"/>';
+ const line=(d,f,w=1,o=1)=>'<path d="'+d+'" stroke="'+f+'" stroke-width="'+w+'" opacity="'+o+'" fill="none"/>';
+ const ring=(x,y,r,f,w=1,o=1)=>line('M'+(x-r)+' '+y+'a'+r+' '+r+' 0 1 0 '+2*r+' 0a'+r+' '+r+' 0 1 0 -'+2*r+' 0',f,w,o);
+ const box=(x,y,w,h,r,f)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+f+'"/>';
+ const repeat=(n,draw)=>Array.from({length:n},(_,i)=>draw(i)).join('');
+ let s='<svg class="art" preserveAspectRatio="xMidYMid slice" viewBox="0 0 420 184" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">'+box(0,0,420,184,0,base);
+ // Pack each set of stars and grid lines into a single path.
+ let seed=57826;
+ const rand=()=>((seed=seed*16807%2147483647)/2147483647);
+ const dots=['','','',''];
+ for(let i=0;i<80;i++){
+   const dot='M'+(rand()*420).toFixed(1)+' '+(rand()*184).toFixed(1)+'h.01';
+   dots[(i%3?0:2)+(rand()>.5?1:0)]+=dot;
+ }
+ s+=dots.map((d,i)=>line(d,i<2?ink:glow,i%2?1.5:.65,.88)).join('');
+ if(motif==='dish'){
+   // The original first card, including its sun and reflector angle.
+   s+=line(repeat(16,i=>'M'+i*28+' 0v184')+repeat(7,i=>'M0 '+i*28+'h420'),back,1,.32);
+   s+=line(repeat(9,i=>'M-28 '+(151+i*6)+'Q132 '+(72+i*3)+' 259 '+(159+i*3)+'T470 119'),ink,.8,.36);
+   s+=circle(316,56,30,glow);
+   s+=line(repeat(4,i=>'M'+(277-i*10)+' 56a'+(39+i*10)+' '+(39+i*10)+' 0 0 1 '+(78+i*20)+' 0'),glow,.75,.45);
+   s+='<g transform="translate(152 110) rotate(-25.333)">';
+   for(let i=1;i<6;i++)s+=line('M'+(20+i*20)+' -'+(6+i*10)+'q'+(12+i*4)+' '+(6+i*10)+' 0 '+(12+i*20),ink,1.4,.95-i*.105);
+   s+=fill('M0 -63 Q-90 0 0 63Q-25 0 0-63',ink)+fill('M0 -63 Q-25 0 0 63Q26 0 0-63',back);
+   s+=line(repeat(5,i=>'M-2 -60Q'+((i-2)*11)+' 0 -2 60'),ink,1,.65);
+   s+=line('M-6 -44L34 0L-6 44M-18 0H35',paper,1.8)+circle(34,0,4,glow)+'</g>';
+   s+=fill('M109 130L83 193H101L121 145L144 192H158L125 128Z',ink)+circle(117,131,8,base)+circle(117,131,4,glow);
+ }else if(motif==='scope'){
+   // A benchtop instrument. Peaks, reflected pulses, phase and beats use separate traces.
+   s+=line(repeat(8,i=>'M-15 '+(100+6*i)+'Q52 '+(32+i*4)+' 118 92T258 94T438 '+(55+8*i)),ink,1,.35);
+   s+=circle(294,62,54,glow)+ring(294,62,61,glow,1,.7);
+   s+=box(99,34,222,127,16,back)+box(99,27,222,127,16,ink)+box(108,36,167,108,10,base);
+   s+=line(repeat(7,i=>'M'+(126+i*22)+' 40v100')+repeat(5,i=>'M112 '+(50+i*20)+'h159'),ink,.8,.28);
+   s+=line('M114 90H270M192 40V140',ink,1,.45);
+   const traces=['M114 125l15 -2 7 -22 5 21 17 -2 10 -68 9 68h24l10 -68 9 68 16 2 6 -21 7 22 20 2',
+     'M114 111H142L146 55L151 126L157 103L163 111H210L215 75L221 122L226 107L232 111H269',
+     'M114 55L146 122V55L181 122V55L216 122V55L251 122V55L269 89',
+     'M114 90q6 -82 13 0t13 0Q147 26 153 90t13 0q7 -24 13 0t13 0q6 -18 13 0t13 0q7 -63 13 0t13 0q6 -84 13 0t12 0',
+     'M114 122l6 -4 5 5 7 -6 6 2 5 -11 4 5 6 -17 5 6 7 -40 6 -14 5 25 6 20 5 -5 5 13 6 -4 5 10 5 -6 4 7 6 -26 6 29 5 -4 6 8 4 -3 8 5 5 -5 5 4 6 -2 5 4'];
+   if(variant===3)s+=line('M114 49Q149 44 192 90Q229 47 268 49M114 131Q149 136 192 90Q229 133 268 131',ink,1.6,.78);
+   s+=line(traces[variant],glow,7,.13)+line(traces[variant],glow,2.7);
+   s+=circle(298,60,14,base)+circle(298,60,9,back)+line('M298 60l5 -9',paper,2.5);
+   s+=circle(298,99,10,base)+circle(298,99,5,glow)+line('M289 126h18M289 132h18',base,3);
+   s+=line('M121 161v4h21v-4M276 161v4h21v-4',ink,3);
+ }else if(motif==='chip'){
+   // Printed tracks run out from a chip rotated on the board.
+   s+='<g transform="translate(210 92) rotate(-16)">';
+   const traces='M58 -36h22l22 -22h43l18 -18h100M58 -24h28l18 -18h58M58 -12h52l22 -22h90M58 0h83l19 -19h108M58 12h38l27 27h158M58 24h24l38 38h103M58 36h17l19 19';
+   const pins=repeat(9,i=>'M51 '+(i*11-44)+'h14');
+   const side=line(traces,ink,1.4,.58)+line(pins,glow,5)+circle(162,-42,4,glow)+circle(94,55,4,ink)+circle(141,0,4,ink);
+   for(let i=0;i<4;i++)s+='<g transform="rotate('+(90*i)+')">'+side+'</g>';
+   s+=box(-54,-54,108,108,11,ink)+box(-50,-50,100,100,9,back)+box(-38,-38,76,76,7,base)+circle(-43,-43,3,paper);
+   if(variant===3){
+     s+=line('M-32 0H32',ink,3)+fill('M-20 -24V24L25 0Z',glow);
+     s+=line('M-13 1h5l4 -8 6 13 4 -5h4',base,2.5);
+   }else if(variant===2){
+     s+=line('M-30 0H30M0 -30V30',ink,1.3,.7);
+     s+=line('M-21 -21H21V21H-21Z',ink,1.8);
+     for(const x of [-21,21])for(const y of [-21,21])s+=circle(x,y,5,glow);
+   }else if(variant){
+     s+=line('M-24 23V-22H22V22H-9V-7H9M-24 23L22 -22',ink,2.5);
+     for(const [x,y] of [[-24,23],[-24,-22],[22,-22],[22,22],[-9,-7]])s+=circle(x,y,5,glow);
+   }else{
+     s+=box(-29,-29,34,34,4,glow)+box(10,-29,19,34,4,ink)+box(-29,10,58,19,4,ink);
+     s+=line('M-22 -21h19M-22 -14h19M-22 -7h11M-21 16v7M-13 16v7M-5 16v7M3 16v7M11 16v7M19 16v7',base,2);
+   }
+   s+='</g>';
+ }else if(motif==='book'){
+   s+=circle(212,79,53,glow)+ring(212,79,61,glow,1,.7)+ring(212,79,69,glow,1,.4);
+   s+=line(repeat(7,i=>'M-20 '+(152+i*6)+'Q74 '+(63+7*i)+' 214 162Q319 '+(52+8*i)+' 442 '+(143+6*i)),ink,.8,.48);
+   s+=fill('M98 68Q151 54 210 97Q275 55 322 68L331 156Q263 145 210 170Q151 146 89 156Z',back);
+   s+=fill('M104 69Q152 63 210 103Q262 63 316 69L320 148Q259 139 210 162Q157 139 100 148Z',ink);
+   s+=fill('M119 47Q167 43 210 85Q253 43 301 47L307 138Q255 130 210 159Q164 130 113 138Z',paper);
+   s+=fill('M210 85Q253 43 301 47L307 138Q255 130 210 159Z',ink);
+   s+=line(repeat(6,i=>'M132 '+(67+i*10)+'q34 2 63 24M225 '+(91+i*10)+'q27 -22 62 -24'),base,1.4,.45);
+   s+=fill('M255 57q10 -4 20 -6l3 64 -11 -7 -10 12Z',glow);
+   s+=line('M210 86v74M96 154q65 -9 114 14q47 -23 114 -14',base,2);
+   s+=fill('M208 22l4 14 14 4 -14 4 -4 14 -4 -14 -14 -4 14 -4Z',paper);
+ }else if(motif==='orbit'){
+   s+=line(repeat(5,i=>'M-10 '+(113+13*i)+'Q158 '+(196-6*i)+' 429 '+(7+5*i)),ink,.9,.36);
+   s+='<g transform="translate(210 92) rotate(-18)">';
+   s+=ring(0,0,79,ink,1,.4)+circle(0,0,68,ink)+fill('M-24 -63A68 68 0 1 1 -24 63Q44 0 -24 -63',back);
+   if(variant){
+     s+=line('M-67 0h134M0 -67v134M-60 -31Q0 -18 60 -31M-60 31Q0 18 60 31M0 -67C-51 -67 -51 67 0 67C51 67 51 -67 0 -67',ink,1.7);
+     s+=line('M-67 0h59M-60 -31Q-45 -27 -22 -25M-60 31Q-45 27 -22 25M-25 -53C-46 -28 -46 28 -25 53',back,1.7);
+     s+=line('M-90 14Q-14 -73 68 -19',glow,3)+circle(-90,14,5,glow)+circle(68,-19,5,glow);
+   }else{
+     s+=line('M-44 -52Q0 -45 44 -52M-63 -24Q0 -15 63 -24M-59 35Q0 44 59 35',base,6,.45);
+     s+=fill('M-67 -15C-200 -7 -137 27 0 27S201 -7 67 -15L68 -8C169 1 91 14 0 14S-169 1 -68 -8Z',glow);
+     s+=line('M-69 -20C-223 -6 -139 34 0 34S222 -6 69 -20',paper,1.4);
+   }
+   s+='</g>'+circle(307,39,13,glow)+circle(105,138,6,ink)+ring(307,39,19,glow,1,.65);
+ }else if(motif==='land'){
+   s+=circle(272,66,45,glow)+ring(272,66,52,glow,1,.65);
+   s+=fill('M0 128L86 84 127 101 192 31 228 75 250 69 296 102 344 73 420 121V184H0Z',back);
+   s+=fill('M129 99L192 31 228 75 211 66 219 89 191 64 169 89 175 70Z',paper);
+   s+=fill('M60 131L192 31 173 75 184 68 167 119 269 95 352 67 420 103V184H0V105Z',ink);
+   if(variant){
+     s+=fill('M0 106L58 85 115 106 151 94 225 128 290 112 352 109 420 83V184H0Z',base);
+     s+=line(repeat(8,i=>'M-15 '+(110+i*8)+'Q93 '+(78+i*10)+' 206 '+(133+i*6)+'T433 '+(87+i*11)),ink,1.1,.65);
+     s+=line('M241 144h61M248 150h32M255 156h13',glow,2);
+   }else{
+     s+=fill('M-5 41C91 21 130 141 201 127C270 116 255 33 331 46Q289 53 302 97Q352 75 425 105V185H-5Z',base);
+     s+=fill('M-5 55C68 12 128 155 204 134C271 115 257 30 339 46L313 55 319 64 298 60 300 73 281 72C248 169 179 180 104 112Q33 49 -5 72Z',paper);
+     s+=line(repeat(5,i=>'M-5 '+(82+i*13)+'C83 '+(50+i*19)+' 109 '+(176+i*11)+' 201 '+(154+i*8)+'S327 '+(68+i*11)+' 430 '+(110+i*11)),ink,1.6);
+     s+=circle(283,42,4,paper)+circle(268,50,2,paper)+circle(300,31,3,paper);
+   }
+ }else if(motif==='chart'){
+   s+=line(repeat(13,i=>'M'+(54+26*i)+' 35v119')+repeat(6,i=>'M50 '+(44+22*i)+'H371'),ink,1,.19);
+   const heights=variant?[19,30,22,47,63,53,87,104]:[11,29,60,94,94,60,29,11];
+   s+=heights.map((h,i)=>box(95+29*i,153-h,23,h,4,i===4?glow:i%2?ink:back)).join('');
+   s+=line('M70 154H349',paper,2);
+   if(variant){
+     s+=line('M61 114L129 86 165 99 222 56 251 69 328 17M305 17H328V39',glow,3);
+     s+=circle(129,86,5,glow)+circle(222,56,5,glow);
+   }else{
+     s+=line('M45 144C141 144 141 28 208 28S275 144 374 144',glow,3.5);
+     s+=line('M208 29V154',paper,1.5)+circle(208,29,6,glow)+circle(208,29,2.5,base);
+   }
+ }else{
+   s+=line(repeat(8,i=>'M-12 '+(87+i*11)+'Q77 '+(166+i*4)+' 213 93T435 '+(63+i*10)),ink,1,.52);
+   s+=circle(210,92,76,back)+ring(210,92,69,ink,2)+circle(210,92,63,base);
+   s+='<g transform="translate(210 92)">'+repeat(12,i=>'<path transform="rotate('+(30*i)+')" d="M0 -56v'+(i%3?6:11)+'" stroke="'+ink+'" stroke-width="'+(i%3?2:4)+'"/>');
+   s+=line('M-25 -16L0 0L31 -32',paper,5)+line('M-14 -15L35 38',glow,2)+circle(0,0,7,glow)+circle(0,0,3,base)+'</g>';
+   s+=circle(301,54,17,glow)+ring(301,54,22,glow,1,.8)+circle(109,120,7,ink);
+ }
+ s+='</svg>';cache.set(id,s);return s;
 }

@@ -2,9 +2,9 @@
 
 Read short, sourced articles on Android, flag what was new or useful, and test what you remember. The offline starter collection includes 24 Czech cards across 15 subjects, with eight on advanced radio frequency engineering. Switch the interface between English and Czech in **Settings**. Articles stay in their original language.
 
-[Download the Android 0.3.0 APK](https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.3.0/Install-Knowledge-the-APP-Android-0.3.0.apk) · [Release notes](https://github.com/Jirkas-prog/install-knowledge-android/releases/tag/v0.3.0) · [Home Assistant companion 1.2.0](https://github.com/Jirkas-prog/home-assistant-addons/tree/main/install_knowledge)
+[Download the Android 0.4.0 APK](https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.4.0/Install-Knowledge-the-APP-Android-0.4.0.apk) · [Release notes](https://github.com/Jirkas-prog/install-knowledge-android/releases/tag/v0.4.0) · [Home Assistant companion 1.3.0](https://github.com/Jirkas-prog/home-assistant-addons/tree/main/install_knowledge)
 
-![Install Knowledge the APP on Android showing sample reading cards, the library and reading statistics](https://raw.githubusercontent.com/Jirkas-prog/install-knowledge-android/main/store/install-knowledge-android/preview.jpg)
+![Install Knowledge the APP on Android showing a reading card, article detail in dark mode and the library](https://raw.githubusercontent.com/Jirkas-prog/install-knowledge-android/main/store/install-knowledge-android/preview.jpg)
 
 ## Install or update
 
@@ -12,11 +12,19 @@ Read short, sourced articles on Android, flag what was new or useful, and test w
 2. Open the APK and confirm installation in Android. If Android asks, allow installs for the app opening this file. You can revoke that permission afterwards.
 3. Start reading offline without an account. For updates, install the new APK over the existing app. Android requires the same package (`cz.jirkas.installknowledge`) and signing identity to preserve your data.
 
-**Upgrading from 0.2.0?** Android 0.3.0 (`versionCode` 3) uses the same package and reading history. Update the Home Assistant companion from 1.1.0 to 1.2.0 in place, keep your reader account and refresh your feed. Android 0.2.0 can read the new server order but cannot show its explanations or search the new study fields. Android 0.3.0 also reads older feeds. Missing fields are simply omitted.
+**Updating to 0.4.0** (`versionCode` 4) preserves your saved source, ratings, favourites and review dates when installed over the existing app. If you already use Home Assistant companion 1.3.0, keep it in place. When updating an older companion, keep the same account ID, folders and article IDs. The reader also opens feeds without study information.
+
+## Try a short session offline
+
+1. Open **Library → All** or **For me** with no topic or search filter. Tap **Picked for you** to start a **Quick read** of up to five cards. The first set starts with the oldest due review if you have one, then favours unread suggestions. **Another set** favours cards outside your recent sets.
+2. Tap **Read more**, try to answer the question from memory, then tap **Show answer**. Choose **I remembered** or **I forgot** to schedule a review. You can continue straight to the next card or return to the current one.
+3. Open **Insights → On this phone** to see how many cards you opened, rated with a thumb or saved with a heart in the current collection. Each card counts once per category. Tap **Review now** when cards are due. Otherwise, the next scheduled date appears if you have one. All of this works without an account.
 
 ## Read and review
 
-Swipe up or left for the next card and down or right to go back. On tall cards, scroll vertically to read and swipe sideways to change cards. Open the detail to read the explanation, follow sources in your browser and try the recall question before revealing the answer. Self-assessment schedules the next review in **Library**.
+Swipe up or left for the next card and down or right to go back. On tall cards, scroll vertically to read and swipe sideways to change cards. Links in the article detail open in your browser. You can rate the card on the right or use the same controls along the bottom of the detail.
+
+Tap **Aa** in an article or question, or open **Settings → Reading preferences**. Choose **Light**, **Dark** or **System** and one of three text sizes. On the card itself, a clock replaces **Aa** when a review is due. Tap it to go straight to the question.
 
 | Controls on the right | Thumbs up | Thumbs down |
 | --- | --- | --- |
@@ -27,11 +35,11 @@ Tap the same thumb again to undo your rating. The heart saves an especially usef
 
 On cards with study information, expand **Level** beside the skill in the article detail. Level 1 needs no specialist knowledge, level 2 applies basic ideas or takes several steps, and level 3 assumes subject knowledge. The panel lists the key concepts, prerequisites and alternative names or abbreviations. The level describes the card. Your own review date is scheduled separately.
 
-In **Library**, try searching for a concept or an abbreviation such as `IM3`. Search covers the title, summary, body, topic, folder, tags and all three study lists. It ignores case and diacritics. The question and solution stay out of the search index.
+In **Library**, try searching for a concept or an abbreviation such as `IM3`. Search covers the title, summary, body, topic, folder, tags and all three study lists. It ignores case and diacritics. The question and solution stay out of the search index. Combine the search with a topic and filters such as **Favourites** or **Unread**. After opening a result, use Android’s Back button to return to the filtered list at the same scroll position. When you reopen the app, reading resumes at the last card if it is still available.
 
 ## Connect a collection
 
-Keep the starter collection and one downloaded feed. Choose **Settings → Connect a source**, enter the connection details and tap **Check and connect**. Use **Refresh** manually or enable a check when opening the reader after six hours. A validated download replaces the previous snapshot. Temporary network failures leave it available offline.
+Keep the starter collection and one downloaded feed. Choose **Settings → Connect a source**, enter the connection details and tap **Check and connect**. To refresh the active downloaded collection without leaving **Library**, tap the circular arrow (**Refresh articles**). Your search and filters stay in place. You can also use **Settings → Refresh** or enable a check when opening the reader after six hours. A validated download replaces the previous snapshot. Temporary network failures leave it available offline.
 
 | Source | Setup |
 | --- | --- |
@@ -49,7 +57,13 @@ The server checks access on each request and builds the feed and search results 
 
 ### Why this card?
 
-Open a Home Assistant card to see **Why this card?** The companion sends one reason with each card. It may suggest a familiar subject, a next step, a prerequisite worth practising, a subject to explore, a previously viewed card or a general mix. The explanation describes the last refresh. Sync your activity and refresh the feed to see a new order.
+Select **Home Assistant** as your article source for recommendations from the companion. With the starter collection, GitHub or Samba, **For me** uses local ratings, favours unread cards and mixes topics. Pairing analytics alone keeps that local ordering.
+
+1. In **Settings**, tap **Sync analytics** and check **Events pending** if you have been offline. Syncing alone updates the statistics.
+2. In **Library**, tap **Refresh articles**, or tap **Refresh** under **Settings → Article source**. The reader also tries to send pending events before requesting the feed. A failed transfer can leave recent actions out of the new order.
+3. Open **Library → For me** to see the list from the top. Tap the short reason on a card, such as **Your interests** or **Next step**, to open **Why now?** The same explanation appears under **Why this card?** in the detail. It reflects the last successful refresh. **Revisit** means you have seen the card before. The phone schedules the review date separately.
+
+When the server changes the order during reading, the app keeps your current card if it is still available. In **All** and **For me**, new suggestions follow it without repeating the cards you just passed. Reopening the app also puts the last card first so you can continue into the latest suggestions.
 
 The server uses only the signed-in reader's retained activity on currently accessible Home Assistant cards. It separates interest from familiarity.
 
@@ -61,18 +75,25 @@ The server uses only the signed-in reader's retained activity on currently acces
 | Red down (`nn`) | A negative interest signal for new material |
 | Heart | The strongest positive interest signal. Takes precedence over a thumb for interest while active |
 
-A small [content-based model](https://developers.google.com/machine-learning/recommendation/content-based/basics) uses topics, folders, skills, concepts and tags. Logistic regression updates one example at a time in fixed order, following the [single-example gradient update](https://developers.google.com/machine-learning/crash-course/linear-regression/hyperparameters). A separate rule uses the **latest three self-assessed recall attempts per card**, newest first, in place of the thumb's familiarity signal. A missed question can bring forward a card covering a prerequisite. Reading time and touch duration have no effect on ranking. No recommendation accuracy or probability of mastery has been established.
+A small [content-based model](https://developers.google.com/machine-learning/recommendation/content-based/basics) uses topics, folders, skills, concepts and tags. Older thumbs carry less weight for interest. An active heart keeps its weight while the event remains in history. For cards with study information, up to three recent self-assessments take precedence over a thumb when estimating familiarity. Reading time and gestures do not count as evidence of recall.
 
-Unseen cards come first. When another accessible card teaches a prerequisite, the server can put that foundation earlier. For example, the starter card on inflation explains the percentage base used in the false alarm question. This preference never locks a card. The first 60 positions balance folders and reduce repetition, even without any reader history. Every fourth position favours less represented subjects when available. This [re-ranking step](https://developers.google.com/machine-learning/recommendation/dnn/re-ranking) can change the initial order. For the phone's starter, GitHub and NAS collections, **For me** still uses local rules based on ratings, favourites and unread cards. Connecting analytics alone does not apply the server model to those collections.
+**After a missed question**, the server may suggest an accessible card that teaches a missing prerequisite. For example, the starter card on inflation explains which number to use as the base of a percentage in the false alarm question. A previously seen explanation can regain priority if the miss came after you last visited or attempted that explanation. Any previously seen card needs a gap of at least six hours since its last visit or attempt to receive priority. Opening a solution alone does not count as an attempt.
+
+**When a card returns.** The phone schedules **Library → Review** locally, even with analytics paused. A miss resets the interval to one day. Consecutive successes give 1, 3, 7, 14 and then 30 days. The server ranks **For me** separately, using the account's history. It combines successive self-assessments of the same card less than six hours apart, keeping the latest. Each gap between successive attempts on the same card adds one training interval. Once the account has at least four such intervals across accessible cards, a recall estimate above 0.76 can delay priority after a success, up to twice the base interval. This rule leaves your phone's review date unchanged. The estimate has not been validated against real readers.
+
+**What comes first.** While unseen cards remain, a review or a useful prerequisite can move ahead of them at positions 3, 9, 15 and every sixth position through 57. The first 60 positions also balance folders and limit repetition. Every fourth position favours less represented subjects. Once you have seen everything, the server favours useful reviews and cards you have not visited recently. Cards marked with either thumb down stay accessible but lose review priority. A previous visit alone does not mean you know the material.
 
 ## Reading data and privacy
 
 **Before pairing**, the app keeps your ratings, favourites, reading position, seen cards and review schedule on the device. It records no new analytics events. **After pairing**, measurement is enabled by default unless previously paused. When enabled, events from **all article sources** go to your chosen Home Assistant account. Changing or removing the article source keeps analytics connected.
 
-- **Insights** shows the selected source's server summary, including visits, returns, foreground and estimated active time, holds before swiping, skips, depth, menu choices, link taps and recall attempts. Touch coordinates, search text, article bodies and credentials are excluded from events. Identifiers, topics and timing can still reveal interests.
+- **Server history** in **Insights** adds the selected source’s account statistics below the offline counts, including visits, returns, foreground and estimated active time, holds before swiping, skips, depth, menu choices, link taps and recall attempts. Touch coordinates, search text, article bodies and credentials are excluded from events. Identifiers, topics and timing can still reveal interests.
 - **Measure reading activity** controls new collection. Existing queued events can still sync. Offline events wait in app-private SQLite storage until the server confirms receipt. Retries reuse event IDs. The phone's event table and each server account are pruned to 90 days and 50,000 events.
 - **Upgrading from 0.1** keeps old events on the phone within those limits. Under **Settings**, choose **Transfer old events** to queue the remaining history from all sources for the paired account, or **Erase old local history** to delete it. Pairing alone never transfers it.
-- **Export events as JSONL** downloads the account's history across sources. Keep the file private. **Erase server history** clears the account across devices and discards this phone's queue after confirmation. Pause collection and sync other devices first so they cannot resend pending events. Local ratings and review dates survive deletion.
+- **Export events as JSONL** syncs this phone’s queue first, then downloads the account’s history across sources. Keep the file private.
+- **Erase server history** affects the whole account. Pause measurement on all devices and sync the other devices first so they cannot later resend old events. When you confirm, this phone immediately discards its pending events, then requests deletion on the server. Events recorded afterwards stay eligible for upload. Local ratings, favourites, review dates and untransferred version 0.1 history survive.
+
+  **If the server does not confirm deletion**, a connection failure may have interrupted the request or the reply. The phone neither restores those events nor retries the deletion automatically. Reconnect and check server history before confirming another deletion. A new request also covers events that arrived in the meantime.
 - **Disconnect analytics account** removes the pairing, unsent queue and any saved Home Assistant feed from this phone. Disconnect before switching accounts or servers. Disconnecting or uninstalling leaves server history intact. Clearing Android app storage removes local data.
 
 Connection secrets are protected with AES-GCM and an [Android Keystore](https://developer.android.com/privacy-and-security/keystore) key. The feed cache and SQLite files are app-private without additional app-level encryption. Android app backup is disabled. Protect the companion database and server backups separately.
@@ -110,8 +131,11 @@ Use PowerShell 7, Python 3.9+, JDK 17, Android SDK Platform 34 and Build Tools 3
 ./android/tools/deps.ps1 -Tests
 python content/validate.py
 ./android/tools/test-sources.ps1
+./android/tools/test-analytics.ps1
 python build.py --init-signing
 ```
+
+The analytics tests use a simulated server and queue to check successful and interrupted erasure, access denial, account changes and events recorded during deletion. They require no account or running Home Assistant instance.
 
 Use `--init-signing` only for your first independent build. Keep `local/signing` private and backed up. Run `python build.py` for later builds. The signed APK is written to `dist`. A build signed with your own key cannot update the official installation. For the browser UI tests, make Playwright available to Node.js and run `node tests/ui.cjs`. Optionally point `QA_CHROME` at a local Chromium executable.
 
