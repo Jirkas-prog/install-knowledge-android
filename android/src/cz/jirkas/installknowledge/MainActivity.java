@@ -57,24 +57,54 @@ public final class MainActivity extends Activity {
     private final AtomicBoolean busy=new AtomicBoolean(false);
     private volatile boolean foreground;
 
-    private boolean night() {
-        String mode=prefs.getString("theme","system");
-        return "night".equals(mode) || ("system".equals(mode) && systemNight());
+    private static String themeValue(String value) {
+        if("night".equals(value)) return "studio";
+        if("paper".equals(value)) return "desk";
+        if("studio".equals(value)||"desk".equals(value)||"dock".equals(value)||"system".equals(value))
+            return value;
+        return null;
+    }
+    private String theme() {
+        return prefs.getString("theme","studio");
     }
     private boolean systemNight() {
         return (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                 == android.content.res.Configuration.UI_MODE_NIGHT_YES;
     }
     private void colours() {
-        boolean dark=night();
-        int background=dark?0xff102323:0xfffaf8f1;
+        String mode=theme();
+        boolean desk="desk".equals(mode) || ("system".equals(mode) && !systemNight());
+        boolean dock="dock".equals(mode);
+        int background=desk?0xffffffff:dock?0xff423887:0xff0f0f11;
         web.setBackgroundColor(background);
         getWindow().setStatusBarColor(background);
-        getWindow().setNavigationBarColor(dark?0xff102323:0xff172f36);
+        getWindow().setNavigationBarColor(desk?0xffffffff:dock?0xff29225d:0xff151517);
         View decor=getWindow().getDecorView();
+        int bars=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
         int flags=decor.getSystemUiVisibility();
-        decor.setSystemUiVisibility(dark?flags & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR:
-                flags | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        decor.setSystemUiVisibility(desk?flags | bars:flags & ~bars);
+        if(launch!=null && launch.getParent()!=null) {
+            ((View)launch.getParent()).setBackgroundColor(background);
+            launch.setTextColor(desk?0xff101014:0xffffffff);
+        }
+    }
+    // Only the five bundled entry points and local images/fonts may be served to WebView.
+    private static String assetMime(String name) {
+        switch(name) {
+            case "index.html": return "text/html";
+            case "style.css": return "text/css";
+            case "app.js": case "design.js": case "i18n.js": return "application/javascript";
+        }
+        if(name.length()>128 || !name.matches("[A-Za-z0-9][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)+")) return null;
+        switch(name.substring(name.lastIndexOf('.')+1)) {
+            case "png": return "image/png";
+            case "jpg": case "jpeg": return "image/jpeg";
+            case "webp": return "image/webp";
+            case "svg": return "image/svg+xml";
+            case "woff2": return "font/woff2";
+            case "ttf": return "font/ttf";
+            default: return null;
+        }
     }
     @Override public void onConfigurationChanged(android.content.res.Configuration config) {
         super.onConfigurationChanged(config);
@@ -87,6 +117,9 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         prefs=getSharedPreferences("reader",MODE_PRIVATE);
+        String saved=theme(), migrated=themeValue(saved);
+        if(!saved.equals(migrated))
+            prefs.edit().putString("theme",migrated==null?"studio":migrated).apply();
         try {
             library=new Library(getApplicationContext());
             db=new Ledger(getApplicationContext()); db.prune();
@@ -97,7 +130,6 @@ public final class MainActivity extends Activity {
             finish(); return;
         }
         web=new WebView(this);
-        colours();
         web.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         WebSettings settings=web.getSettings();
         settings.setAllowFileAccess(false); settings.setAllowContentAccess(false);
@@ -110,10 +142,13 @@ public final class MainActivity extends Activity {
                 String url=r.getUrl().toString();
                 if(url.startsWith(ORIGIN) && r.getMethod().equals("GET")) {
                     String name=url.substring(ORIGIN.length());
-                    String mime=name.equals("index.html") ? "text/html" : name.equals("style.css") ? "text/css" :
-                        (name.equals("app.js") || name.equals("design.js") || name.equals("i18n.js")) ? "application/javascript" : null;
+                    String mime=assetMime(name);
                     if(mime!=null) try {
-                        return new WebResourceResponse(mime,"utf-8",getAssets().open(name));
+                        boolean text=mime.startsWith("text/") || "application/javascript".equals(mime) ||
+                                "image/svg+xml".equals(mime);
+                        return new WebResourceResponse(mime,text?"utf-8":null,200,"OK",
+                                java.util.Collections.singletonMap("X-Content-Type-Options","nosniff"),
+                                getAssets().open(name));
                     } catch(IOException ignored) {}
                 }
                 return new WebResourceResponse("text/plain","utf-8",403,"Forbidden",null,new ByteArrayInputStream(new byte[0]));
@@ -124,8 +159,6 @@ public final class MainActivity extends Activity {
         root.addView(web);
         launch=new TextView(this);
         launch.setGravity(Gravity.CENTER);
-        launch.setBackgroundColor(night()?0xff102323:0xfffaf8f1);
-        launch.setTextColor(night()?0xffeff8f2:0xff153d40);
         launch.setTextSize(21);
         launch.setText("Install Knowledge the APP");
         launch.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
@@ -135,11 +168,10 @@ public final class MainActivity extends Activity {
         launch.setCompoundDrawables(null,logo,null,null);
         launch.setCompoundDrawablePadding(side/4);
         FrameLayout splash=new FrameLayout(this);
-        splash.setBackgroundColor(night()?0xff102323:0xfffaf8f1);
         splash.setClickable(true);
         splash.addView(launch,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));
         root.addView(splash);
-        setContentView(root); web.loadUrl(ORIGIN+"index.html");
+        setContentView(root); colours(); web.loadUrl(ORIGIN+"index.html");
     }
     private void send(String js) {
         runOnUiThread(()->{
@@ -192,7 +224,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public String status() {
             try {
                 return analytics.status(library.status()).put("custom",!scope.equals("bundled")).put("lang",prefs.getString("lang","cs"))
-                    .put("theme",prefs.getString("theme","system")).put("systemNight",systemNight())
+                    .put("theme",theme()).put("systemNight",systemNight())
                     .put("size",prefs.getString("size","normal"))
                     .put("auto",prefs.getBoolean("auto",true))
                     .put("last",prefs.getString("last."+scope,"")).put("foreground",foreground).toString();
@@ -227,7 +259,11 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void pref(String key,String value) {
             SharedPreferences.Editor ed=prefs.edit();
             if("lang".equals(key) && ("cs".equals(value)||"en".equals(value))) ed.putString(key,value);
-            else if("theme".equals(key) && ("paper".equals(value)||"night".equals(value)||"system".equals(value))) ed.putString(key,value);
+            else if("theme".equals(key)) {
+                String mode=themeValue(value);
+                if(mode==null) return;
+                ed.putString(key,mode);
+            }
             else if("size".equals(key) && ("normal".equals(value)||"large".equals(value)||"extra".equals(value))) ed.putString(key,value);
             else if("metrics".equals(key) || "auto".equals(key)) ed.putBoolean(key,"1".equals(value));
             else if("last".equals(key) && value.length()<=96) ed.putString("last."+scope,value);

@@ -1,5 +1,6 @@
 'use strict';
 const shapes={
+ phone:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>',
  spark:'<path d="M12 2c1 7 3 9 10 10-7 1-9 3-10 10-1-7-3-9-10-10 7-1 9-3 10-10Z"/>',
  stack:'<path d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/>',
  heart:'<path d="M20.5 5.5a5.3 5.3 0 0 0-7.5 0l-1 1-1-1a5.3 5.3 0 0 0-7.5 7.5l8.5 8 8.5-8a5.3 5.3 0 0 0 0-7.5Z"/>',
@@ -19,13 +20,32 @@ const shapes={
  bookmark:'<path d="M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4z"/>'
 };
 function icon(k,size=23,filled=false){return '<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="'+(filled?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">'+shapes[k]+'</svg>'}
-const logo='<svg aria-hidden="true" width="38" height="38" viewBox="0 0 44 44"><rect width="44" height="44" rx="14" fill="#143a40"/><circle cx="29" cy="12.5" r="4.3" fill="#ffb772"/><path fill="#fffbed" d="M5 18L21 22L38 12L24 28L14 34L17 26Z"/><path fill="#60cfb1" d="M17 26L38 12L24 28L14 34Z"/></svg>';
+const logo='<img class="brandIcon" src="brand.png" width="38" height="38" alt="">';
 function plate(a){
  // Classify locally. Only fixed drawing instructions and numbers enter the SVG.
  // The server namespaces IDs, so the artwork follows subject and title instead.
  const fold=value=>typeof value==='string'?value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase():'';
  const topic=fold(a.topic), title=fold(a.title);
  const clues=topic+' '+title+' '+(Array.isArray(a.tags)?a.tags.slice(0,12).map(fold).join(' '):'');
+ // All covers ship with the APK. Feed text never becomes a path or HTML attribute.
+ if(/\brf\b|radiofrek|antenn|mikrovln/.test(topic)){
+   const photo=/radom|novym krytem/.test(clues)?'cover':
+     /vibrometr|vychylk/.test(clues)?'shaker':
+     /tdm-mimo|vozik|doppler/.test(clues)?'radar':
+     /fmcw|radar/.test(clues)?'road':
+     /druzic|satelit/.test(clues)?'satellite':
+     /fresnel|mikrovlnny spoj/.test(clues)?'towers':
+     /polariza|osovy pomer/.test(clues)?'helix':
+     /paprsek|svazk|anten|pole miri/.test(clues)?'antenna':
+     /prevod modu|rozdilovy par|souhlasny signal/.test(clues)?'tracks':
+     /sumov[ye]|\benr\b/.test(clues)?'noise':
+     /pripravku|parametr s21/.test(clues)?'fixture':
+     /aclr|dvema tony|spektralni analyzator/.test(clues)?'analyzer':
+     /predistor|predzkres|\bdpd\b/.test(clues)?'rack':
+     /kompres|p1db/.test(clues)?'power':
+     /zesilovac|budic|lna\b|prevodnik/.test(clues)?'chip':'lab';
+   return '<img src="'+photo+'.jpg" class="art photo '+photo+'" alt="" draggable="false">';
+ }
  let hash=7;
  for(const c of topic+title)hash=(hash*31+c.charCodeAt(0))%65521;
  let motif, tone, variant=0;
@@ -63,9 +83,9 @@ function plate(a){
  // Small bounded cache shared by the reader and library thumbnails. No feed data is retained.
  const cache=plate.cache||(plate.cache=new Map()), id=motif+tone+variant;
  if(cache.has(id))return cache.get(id);
- const [base,back,ink,glow]=[['#0d3440','#295c63','#80dcca','#ffb46f'],['#472f47','#9a514a','#ffd598','#f37453'],
-   ['#1b3853','#3d6593','#b2e3ed','#f5ba66'],['#163f37','#426d52','#c2e8b3','#ffc776']][tone];
- const paper='#fff4d8';
+ const [base,back,ink,glow]=[['#101c46','#19449e','#85ccff','#ff495d'],['#35154f','#853690','#ffd0af','#ff5970'],
+   ['#0d2052','#2445ba','#9dd6ff','#ff995e'],['#241753','#4e36b3','#c1abff','#ff754a']][tone];
+ const paper='#fffaff';
  const circle=(x,y,r,f)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+f+'"/>';
  const fill=(d,f)=>'<path d="'+d+'" fill="'+f+'"/>';
  const line=(d,f,w=1,o=1)=>'<path d="'+d+'" stroke="'+f+'" stroke-width="'+w+'" opacity="'+o+'" fill="none"/>';

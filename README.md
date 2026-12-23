@@ -2,17 +2,17 @@
 
 Read short, sourced articles on Android, flag what was new or useful, and test what you remember. The offline starter collection includes 24 Czech cards across 15 subjects, with eight on advanced radio frequency engineering. Switch the interface between English and Czech in **Settings**. Articles stay in their original language.
 
-[Download the Android 0.4.0 APK](https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.4.0/Install-Knowledge-the-APP-Android-0.4.0.apk) · [Release notes](https://github.com/Jirkas-prog/install-knowledge-android/releases/tag/v0.4.0) · [Home Assistant companion 1.3.0](https://github.com/Jirkas-prog/home-assistant-addons/tree/main/install_knowledge)
+[Download the Android 0.5.0 APK](https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.5.0/Install-Knowledge-the-APP-Android-0.5.0.apk) · [Release notes](https://github.com/Jirkas-prog/install-knowledge-android/releases/tag/v0.5.0) · [Home Assistant companion 1.5.0](https://github.com/Jirkas-prog/home-assistant-addons/tree/main/install_knowledge)
 
-![Install Knowledge the APP on Android showing a reading card, article detail in dark mode and the library](https://raw.githubusercontent.com/Jirkas-prog/install-knowledge-android/main/store/install-knowledge-android/preview.jpg)
+![Android library in Desk, reader in Studio and theme picker in Dock](store/install-knowledge-android/preview.jpg)
 
 ## Install or update
 
-1. Use an Android 8.0 or newer phone or tablet with an up-to-date Android System WebView. Download the signed universal APK above.
+1. Use an Android 8.0 or newer phone or tablet with an up-to-date Android System WebView. Use the signed universal `Install-Knowledge-the-APP-Android-0.5.0.apk` file.
 2. Open the APK and confirm installation in Android. If Android asks, allow installs for the app opening this file. You can revoke that permission afterwards.
 3. Start reading offline without an account. For updates, install the new APK over the existing app. Android requires the same package (`cz.jirkas.installknowledge`) and signing identity to preserve your data.
 
-**Updating to 0.4.0** (`versionCode` 4) preserves your saved source, ratings, favourites and review dates when installed over the existing app. If you already use Home Assistant companion 1.3.0, keep it in place. When updating an older companion, keep the same account ID, folders and article IDs. The reader also opens feeds without study information.
+**Updating to 0.5.0** (`versionCode` 5) preserves your saved source, ratings, favourites and review dates when installed over the existing app. The former Dark and Light settings migrate to Studio and Desk. System stays selected if you previously chose it. This reader also works with companion 1.4.1.
 
 ## Try a short session offline
 
@@ -24,7 +24,9 @@ Read short, sourced articles on Android, flag what was new or useful, and test w
 
 Swipe up or left for the next card and down or right to go back. On tall cards, scroll vertically to read and swipe sideways to change cards. Links in the article detail open in your browser. You can rate the card on the right or use the same controls along the bottom of the detail.
 
-Tap **Aa** in an article or question, or open **Settings → Reading preferences**. Choose **Light**, **Dark** or **System** and one of three text sizes. On the card itself, a clock replaces **Aa** when a review is due. Tap it to go straight to the question.
+Tap **Aa** on a card, in an article or in a question, or open **Settings → Appearance**. Select **Studio**, **Desk**, **Dock** or **System**. System follows the phone’s dark or light preference using Studio or Desk. Choose a text size separately. Tap **Quiz** to open the question directly, the magnifying glass to search the library, or the subject on the cover to filter the feed.
+
+The companion’s toolbar stores its own appearance in your browser. The APK includes the Inter typeface and its OFL license, the launcher art and all cover images. Topic illustrations are visual cues only.
 
 | Controls on the right | Thumbs up | Thumbs down |
 | --- | --- | --- |
@@ -54,6 +56,8 @@ Keep the starter collection and one downloaded feed. Choose **Settings → Conne
 3. For the default self-signed certificate, copy the 64 hexadecimal digits of the SHA-256 certificate fingerprint from the trusted companion log. The app checks this fingerprint before sending credentials. Leave it blank only if Android trusts the certificate and the hostname matches. Use a private network or VPN.
 
 The server checks access on each request and builds the feed and search results from permitted folders only, following [OWASP authorization guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html). Android searches the downloaded collection locally. Changed permissions take effect on refresh. A device that is offline can still read its existing copy. An authorization denial during refresh removes the saved Home Assistant feed.
+
+If you use the optional Home Assistant dashboard, it rechecks the link to your reader account when you return to the dashboard and after an authentication error. An administrator manages that link and your folder permissions in the companion settings.
 
 ### Why this card?
 
@@ -86,6 +90,8 @@ A small [content-based model](https://developers.google.com/machine-learning/rec
 ## Reading data and privacy
 
 **Before pairing**, the app keeps your ratings, favourites, reading position, seen cards and review schedule on the device. It records no new analytics events. **After pairing**, measurement is enabled by default unless previously paused. When enabled, events from **all article sources** go to your chosen Home Assistant account. Changing or removing the article source keeps analytics connected.
+
+**After access to a folder is revoked**, refresh your Home Assistant feed and reopen **Insights**. Companion 1.4.0 could still include your activity on those cards in the phone’s totals after the dashboard had excluded them. In 1.4.1 the Home Assistant summary counts only accessible cards, sessions and days with visits to those cards, and topics still available to you. Other source summaries and offline uploads work as before. Export and erasure still cover your entire retained history, including events for cards you can no longer open.
 
 - **Server history** in **Insights** adds the selected source’s account statistics below the offline counts, including visits, returns, foreground and estimated active time, holds before swiping, skips, depth, menu choices, link taps and recall attempts. Touch coordinates, search text, article bodies and credentials are excluded from events. Identifiers, topics and timing can still reveal interests.
 - **Measure reading activity** controls new collection. Existing queued events can still sync. Offline events wait in app-private SQLite storage until the server confirms receipt. Retries reuse event IDs. The phone's event table and each server account are pruned to 90 days and 50,000 events.
@@ -142,3 +148,7 @@ Use `--init-signing` only for your first independent build. Keep `local/signing`
 ## Terms and dependencies
 
 Use feeds and source material you have permission to access and share. Check the original references before relying on a card. Third-party components retain their own licenses. See the [third-party notices](android/tools/THIRD_PARTY_NOTICES.txt) and [jcifs-ng 2.1.10 source](https://repo.maven.apache.org/maven2/eu/agno3/jcifs/jcifs-ng/2.1.10/jcifs-ng-2.1.10-sources.jar). To relink with a compatible modified library, replace its JAR in `android/lib`, update the matching digest in `android/tools/deps.ps1` and build with your own key.
+
+## Artwork and typography
+
+The preview uses the included sample collection. The swallow icon and RF illustrations were created with ImageGen. They illustrate topics and do not represent actual measurements or wiring diagrams. The Dock background comes from Jirka Store. [Inter](android/ui/OFL-Inter.txt) ships under the SIL Open Font License.

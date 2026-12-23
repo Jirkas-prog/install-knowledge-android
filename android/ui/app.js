@@ -25,9 +25,15 @@ let libraryReturn=null, shown=36, visibleList=[], erasePending=false, manualRefr
 let recentSet=new Set();
 const stamp=ts=>new Date(ts).toLocaleString(lang==='cs'?'cs-CZ':'en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 const isDue=a=>!!mark(a).due&&mark(a).due<=Date.now();
+function preference(){
+ if(cfg.theme==='paper')return 'desk';
+ if(cfg.theme==='night')return 'studio';
+ return ['studio','desk','dock','system'].includes(cfg.theme)?cfg.theme:'studio';
+}
 function applyStyle(){
  const root=document.documentElement;
- root.dataset.theme=(cfg.theme==='night'||(cfg.theme!=='paper'&&cfg.systemNight))?'night':'paper';
+ const theme=preference();
+ root.dataset.theme=theme==='system'?(cfg.systemNight?'studio':'desk'):theme;
  root.dataset.size=cfg.size||'normal';
  requestAnimationFrame(measureCard);
 }
@@ -127,7 +133,12 @@ function symbol(action,k,label,cls='',attrs=''){return btn(action,icon(k),cls,`a
 function item(key,value){return `<div class="row"><span>${esc(key)}</span><strong>${esc(value)}</strong></div>`}
 function appearance(){
  const choices=(key,values,selected)=>`<h3>${t(key)}</h3><div class="seg" role="group" aria-label="${t(key)}">${values.map(v=>btn(key+':'+v,t(v),v===selected?'chosen':'',`aria-pressed="${v===selected}"`)).join('')}</div>`;
- return choices('theme',['paper','night','system'],cfg.theme||'system')+
+ const selected=preference();
+ const tile=k=>btn('theme:'+k,
+   (k==='system'?icon('phone',20):'<span aria-hidden="true" class="sample '+k+'"><i></i><i></i><i></i></span>')+
+   '<span>'+t(k)+'</span>'+icon('check',16),'scheme '+(k===selected?'chosen':''),'aria-pressed="'+(k===selected)+'"');
+ return '<h3>'+t('theme')+'</h3><div class="schemes" role="group" aria-label="'+t('theme')+'">'+
+    ['studio','desk','dock','system'].map(tile).join('')+'</div>'+
     choices('size',['normal','large','extra'],cfg.size||'normal');
 }
 function adjust(key,value){
@@ -140,8 +151,8 @@ function adjust(key,value){
 }
 function render(){
  document.documentElement.lang=lang;
- head.innerHTML=`<div class="brand">${logo}<b>Install Knowledge <em>the APP</em></b></div>`+
-   (page==='home'?btn('topics',`<span>${esc(topic||t(mode==='allCards'?'topics':mode))}</span>${icon('down',17)}`,'select')+symbol('help','help',t('help'),'help'):
+ head.innerHTML=`<div class="brand" aria-label="Install Knowledge the APP">${logo}<b>Install Knowledge</b></div>`+
+   (page==='home'?symbol('find','search',t('search'),'round')+btn('format','Aa','round format','aria-label="'+t('appearance')+'"')+symbol('help','help',t('help'),'round help'):
     (page==='library'&&cfg.saved&&cfg.custom?symbol('reload','refresh',t('openSource'),'round',syncBusy||statsBusy?'disabled':''):''));
  nav.innerHTML=pages.map(k=>btn('page:'+k,icon(k,22)+'<span>'+t(k)+'</span>',page===k?'active':'',page===k?'aria-current="page"':'')).join('');
  main.className=page; main.scrollTop=0;
@@ -158,13 +169,13 @@ function renderCard(){
    main.innerHTML=`<div class="empty">${icon('check',48)}<h1>${t(review&&!remaining?'readyDone':quick?'quickEnd':deck.length?'end':'empty')}</h1>
    ${review&&!remaining&&next?`<p>${t('nextDue')} · ${stamp(next)}</p>`:''}
    ${review?(remaining?btn('filter:due',t('reviewAll'),'primary'):''):quick?btn('quick',t('another'),'primary'):btn('again',t(deck.length?'again':'reset'),'primary')}
-   ${btn('page:library',t('library'),'soft')}</div>`;return;
+   ${btn('page:library',t('library'),'soft')}${btn('topics',t('topics'),'soft')}</div>`;return;
  }
  const min=Math.max(1,Math.ceil((a.body+' '+a.summary).split(/\s+/).length/200));
  const study=learningOf(a),serverReason=recommendation(a)?a.recommendation.reason:'';
  const why=serverReason?btn('why',icon('spark',16)+'<span>'+t('short_'+serverReason)+'</span>','why'):'';
  main.innerHTML=`<section id="card" aria-labelledby="cardTitle">
-   <div class="hero">${plate(a)}<div class="coverTags"><span class="tag">${esc(a.topic)}</span>${why}</div></div>
+   <div class="hero">${plate(a)}<div class="coverTags">${btn('topics','<span>'+esc(topic||a.topic)+'</span>'+icon('down',16),'tag','aria-label="'+t('selectTopic')+' · '+esc(topic||a.topic)+'"')}${why}</div></div>
    <div class="story">
     <article>
      <div class="meta">${icon('timer',15)} ${min} min
@@ -173,7 +184,7 @@ function renderCard(){
      <h1 id="cardTitle">${prose(a.title)}</h1>
      <p>${prose(a.summary)}</p>
      <div class="actions">${btn('detail',t('read')+icon('right',18),'primary')}
-     ${isDue(a)?symbol('quiz','timer',t('reviewOpen'),'round dueNow'):btn('format','Aa','round format','aria-label="'+t('appearance')+'"')}</div>
+     ${btn('quiz',icon(isDue(a)?'timer':'stack',18)+t('testNow'),'soft quizBtn'+(isDue(a)?' dueNow':''))}</div>
     </article>
     <aside id="rail"></aside>
    </div>
@@ -420,8 +431,8 @@ function topics(){
 }
 function library(){
  main.innerHTML=`<div class="pad"><h1>${t('library')}</h1>
- <div id="shortcuts"></div><label class="search">${icon('search',20)}<input type="search" id="q" placeholder="${t('search')}" aria-label="${t('search')}" value="${esc(query)}"></label>
- <div class="chips">${filters()}</div><div class="listHead">${btn('topics','<span>'+esc(topic||t('all'))+'</span>'+icon('down',16),'subtle')}<small id="count" role="status"></small></div><div id="list"></div></div>`;
+ <label class="search">${icon('search',20)}<input type="search" id="q" placeholder="${t('search')}" aria-label="${t('search')}" value="${esc(query)}"></label>
+ <div class="chips">${filters()}</div><div id="shortcuts"></div><div class="listHead">${btn('topics','<span>'+esc(topic||t('all'))+'</span>'+icon('down',16),'subtle')}<small id="count" role="status"></small></div><div id="list"></div></div>`;
  $('#q').addEventListener('input',e=>{query=e.target.value;list(36)});
  $('#q').addEventListener('change',()=>log('search',query?'query':'clear',{},null));
  list(shown);
@@ -543,6 +554,7 @@ function settings(){
  const busy=syncBusy||statsBusy;
  const source=(custom,label)=>btn('use:'+(custom?'1':'0'),esc(label)+(cfg.custom===custom?icon('check',19):''),'topicRow '+(cfg.custom===custom?'chosen':''),'aria-pressed="'+(cfg.custom===custom)+'" '+(busy?'disabled':''));
  main.innerHTML=`<div class="pad"><h1>${t('settings')}</h1>
+ <section class="look">${appearance()}</section>
  <h3>${t('source')}</h3><section class="box">
  ${source(false,t('starter'))}
  ${cfg.saved?source(true,t(cfg.type))+'<p class="hint">'+t('connected')+' · '+esc(new Date(cfg.updated).toLocaleString(lang))+'</p>':''}
@@ -554,9 +566,9 @@ function settings(){
  ${cfg.saved?toggle('auto','auto'):''}
  ${cfg.saved||cfg.damaged?btn('forget',t('remove'),'warning',busy?'disabled':''):''}</section>
  <h3>${t('analytics')}</h3>${accountPanel(true)}${legacyPanel()}
- <h3>${t('appearance')}</h3><section class="box look">${appearance()}</section>
+ 
  <h3>${t('lang')}</h3><div class="seg">${['cs','en'].map(l=>btn('lang:'+l,l==='cs'?'Čeština':'English',lang===l?'chosen':'','aria-pressed="'+(lang===l)+'"')).join('')}</div>
- <small class="version">Install Knowledge the APP · Android 0.4.0</small></div>`;
+ <small class="version">Install Knowledge the APP · Android 0.5.0</small></div>`;
 }
 function form(type,only=false){
  connectType=type;analyticsOnly=only;
@@ -641,7 +653,8 @@ function handle(action){
  case 'next':advance(1,'button');break;
  case 'prev':advance(-1,'button');break;
  case 'again':if(!deck.length){mode='allCards';topic='';query='';deck=data.slice()}pos=0;render();break;
- case 'format':show('format',t('appearance'),appearance()+'<p class="bodyText">'+prose(current().summary)+'</p>');break;
+ case 'find':go('library');$('#q').focus();break;
+ case 'format':show('format',t('appearance'),appearance()+(current()?'<p class="bodyText">'+prose(current().summary)+'</p>':''));break;
  case 'inlineFormat':toggleStyle();break;
  case 'theme':case 'size':adjust(k,v);break;
  case 'why':show('why',t('why'),recommendation(current())+btn('detail',t('read'),'primary'));break;
@@ -714,4 +727,5 @@ document.addEventListener('keydown',e=>{
  if(e.key==='ArrowLeft')advance(-1,'keyboard');
 });
 window.addEventListener('resize',measureCard);
+if(document.fonts)document.fonts.ready.then(measureCard);
 readState();render();if(api.ready)api.ready();log('open');maybeRefresh();
