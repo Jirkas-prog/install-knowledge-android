@@ -5,18 +5,18 @@
       "id": "install-knowledge-android",
       "name": "Install Knowledge the APP",
       "category": "android",
-      "version": "0.10.1",
+      "version": "0.11.0",
       "kind": "apk",
-      "description": "Otevři složky přímo z Feedu. Dej jim vlastní názvy a vyber, co chceš číst, procvičovat nebo vynechat. Pro Android 8 a novější.",
+      "description": "Vytvoř si profily pro čtení a učení. Nastav váhy složek, připni je nad feed, odlož téma a sleduj pokrok. Pro Android 8 a novější.",
       "repository": "https://github.com/Jirkas-prog/install-knowledge-android",
-      "url": "https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.10.1/Install-Knowledge-the-APP-Android-0.10.1.apk",
-      "sha256": "707c1e667b8c7b517ec11be0141ef82681f8342b72190e4a60f097e06b18d1b4",
+      "url": "https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.11.0/Install-Knowledge-the-APP-Android-0.11.0.apk",
+      "sha256": "4042cde247158a9d33f2c0dd7354fd070920bba08a2d128e07cb58040c7ecca1",
       "packageName": "cz.jirkas.installknowledge",
-      "versionCode": 14,
+      "versionCode": 15,
       "iconUrl": "https://raw.githubusercontent.com/Jirkas-prog/install-knowledge-android/main/store/install-knowledge-android/icon.png",
       "screenshotUrl": "https://raw.githubusercontent.com/Jirkas-prog/install-knowledge-android/main/store/install-knowledge-android/preview.jpg",
       "nameEn": "Install Knowledge the APP",
-      "descriptionEn": "Open folders from the Feed. Give them personal names and choose what to read, study or skip. Requires Android 8 or later."
+      "descriptionEn": "Save reading profiles, weight and pin folders, pause topics and check your progress. Requires Android 8 or later."
     }
   ]
 }
