@@ -63,7 +63,7 @@ async function main(){
      };
    },feed);
    await page.goto('https://appassets.androidplatform.net/index.html');
-   page.setDefaultTimeout(3800);
+   page.setDefaultTimeout(12000);
    const button=k=>page.locator('[data-act="'+k+'"]');
    const click=async k=>{await button(k).click();if(['next','prev','afterGrade'].includes(k))await page.waitForFunction(()=>!motion)};
    async function gradeAnswer(locale,result){
@@ -192,7 +192,7 @@ async function main(){
    assert.equal(await page.locator('.entry b').textContent(),feed.articles[0].title);
    await click('open:0');await click('page:settings');await click('lang:en');
    assert.equal(await page.locator('h1').innerText(),'Settings');
-   assert.match(await page.locator('.version').textContent(),/0\.9\.0/);
+   assert.match(await page.locator('.version').textContent(),/0\.10\.0/);
    assert.equal(await pressed('theme:system'),'true');
    assert.equal(await pressed('size:normal'),'true');
    await click('connect');

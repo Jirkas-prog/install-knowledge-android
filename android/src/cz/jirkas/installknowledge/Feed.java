@@ -50,13 +50,35 @@ final class Feed {
         require(java.util.Collections.disjoint(concepts, labels(data,"prerequisites",0,3)));
         labels(data,"aliases",0,4);
     }
+    private static boolean integer(Object value, int min, int max) {
+        return value instanceof Integer && (int)value >= min && (int)value <= max;
+    }
+    static boolean settings(JSONObject s, boolean server) {
+        if (s == null || s.length() != 6 || !(s.opt("learning") instanceof Boolean)
+                || !(s.opt("keepFavorites") instanceof Boolean) || !integer(s.opt("interval"), 1, 50)
+                || !integer(s.opt("limit"), 0, 100) || !(s.opt("time") instanceof String)
+                || !s.optString("time").matches("(?:[01][0-9]|2[0-3]):[0-5][0-9]")) return false;
+        JSONObject roles=s.optJSONObject("roles");
+        if (roles==null || roles.length()>1000) return false;
+        java.util.Iterator<String> names=roles.keys();
+        while (names.hasNext()) {
+            String id=names.next();
+            if (server ? !id.matches("[a-z0-9][a-z0-9_-]{0,47}")
+                    : id.length()>70 || !(id.startsWith("f:") || id.startsWith("t:"))) return false;
+            if (!(roles.opt(id) instanceof String) || !roles.optString(id).matches("fun|study|off")) return false;
+        }
+        return true;
+    }
     static JSONObject check(String raw) throws JSONException {
+        return check(raw, false);
+    }
+    static JSONObject check(String raw, boolean server) throws JSONException {
         require(raw.getBytes(StandardCharsets.UTF_8).length <= LIMIT);
         JSONTokener tok = new JSONTokener(raw);
         JSONObject root = new JSONObject(tok);
         require(tok.nextClean() == 0 && Integer.valueOf(1).equals(root.get("version")));
         JSONArray articles = root.getJSONArray("articles");
-        require(articles.length() > 0 && articles.length() <= 1000);
+        require((server || articles.length() > 0) && articles.length() <= 1000);
         HashSet<String> ids = new HashSet<>();
         for (int i=0; i<articles.length(); i++) {
             JSONObject a = articles.getJSONObject(i);
@@ -75,11 +97,21 @@ final class Feed {
             if (a.has("learning")) learning(a.getJSONObject("learning"));
             if (a.has("folder")) field(a,"folder",48);
             JSONArray sources = a.getJSONArray("sources");
-            require(sources.length() >= 1 && sources.length() <= 5);
+            require((server || sources.length() >= 1 || "study".equals(a.opt("type")) || "article".equals(a.opt("type")))
+                    && sources.length() <= 5);
             for (int j=0; j<sources.length(); j++) {
                 JSONObject source = sources.getJSONObject(j);
                 field(source,"title",300); require(link(field(source,"url",2048)));
             }
+        }
+        if (server && root.has("personalization")) {
+            JSONObject plan=root.getJSONObject("personalization");
+            require(settings(plan.optJSONObject("settings"),true));
+            require(plan.optJSONArray("folders")!=null && plan.optJSONObject("counts")!=null);
+            JSONArray order=plan.getJSONArray("order");
+            // A missing list on a legacy server is different from an intentionally empty list.
+            require(order.length()<=ids.size());
+            for (int i=0;i<order.length();i++) require(order.get(i) instanceof String && ids.remove(order.getString(i)));
         }
         return root;
     }

@@ -268,7 +268,12 @@ public final class MainActivity extends Activity {
         }
         @JavascriptInterface public String status() {
             try {
-                return analytics.status(library.status()).put("custom",!scope.equals("bundled")).put("lang",prefs.getString("lang","cs"))
+                JSONObject state=analytics.status(library.status());
+                if("bundled".equals(scope) || !library.isServer()){
+                    String raw=prefs.getString("plan."+analytics.localScope(scope),null);
+                    if(raw!=null) state.put("localPlan",new JSONObject(raw));
+                }
+                return state.put("custom",!scope.equals("bundled")).put("lang",prefs.getString("lang","cs"))
                     .put("theme",theme()).put("systemNight",systemNight())
                     .put("readingMode","scroll".equals(prefs.getString("readingMode","cards"))?"scroll":"cards")
                     .put("size",prefs.getString("size","normal"))
@@ -343,6 +348,7 @@ public final class MainActivity extends Activity {
             if("theme".equals(key)) runOnUiThread(()->{ if(web!=null) colours(); });
         }
         @JavascriptInterface public void select(boolean custom) {
+            if(busy.get()) return;
             scope=library.scope(custom);
             prefs.edit().putBoolean("custom",!scope.equals("bundled")).apply();
         }
@@ -368,6 +374,48 @@ public final class MainActivity extends Activity {
             runOnUiThread(()->{
                 try {startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE));}
                 catch(Exception e){notice("browser");}
+            });
+        }
+        @JavascriptInterface public void savePlan(String raw) {
+            if(!busy.compareAndSet(false,true)) { send("window.onPlanSaved && onPlanSaved('BUSY')"); return; }
+            String active=scope, generation=analytics.generation(), owner=analytics.localScope(active);
+            boolean server=!"bundled".equals(active) && library.isServer();
+            IO.execute(()->{
+                String error="CONFIG";
+                try {
+                    if(raw==null || raw.length()>196608) throw new IOException("CONFIG");
+                    JSONTokener tok=new JSONTokener(raw);
+                    JSONObject settings=new JSONObject(tok);
+                    if(tok.nextClean()!=0 || !Feed.settings(settings,server)) throw new IOException("CONFIG");
+                    if(!generation.equals(analytics.generation()) || !active.equals(scope)) throw new IOException("ACCOUNT");
+                    if(!server) {
+                        if(!prefs.edit().putString("plan."+owner,settings.toString()).commit()) throw new IOException("storage");
+                    } else {
+                        JSONObject session=analytics.session();
+                        if(!library.matches(session)) throw new IOException("AUTH");
+                        if("AUTH".equals(analytics.transfer("push","account",null))) throw new IOException("AUTH");
+                        error="SERVER";
+                        JSONObject reply=FeedSource.analytics(session,session.getString("client"),"POST",
+                                "/v1/preferences",new JSONObject().put("settings",settings));
+                        if(!Feed.settings(reply.optJSONObject("settings"),true)) throw new IOException("SERVER");
+                        // Fetch the complete grant-filtered collection. Saving a plan can race
+                        // with a folder update, so never splice a new order into old articles.
+                        JSONObject fresh=Feed.check(FeedSource.fetch(session),true);
+                        if(!session.getString("account").equals(fresh.opt("account"))) throw new IOException("AUTH");
+                        if(!fresh.has("personalization")) throw new IOException("SERVER");
+                        if(!generation.equals(analytics.generation()) || !active.equals(scope)) throw new IOException("ACCOUNT");
+                        error="storage";
+                        library.save(session,fresh.toString());
+                    }
+                    error="";
+                } catch(IOException e) {
+                    String code=e.getMessage();
+                    if(code!=null && code.matches("CONFIG|AUTH|ACCOUNT|MISSING|LIMIT|UTF8|TLS|NETWORK|SERVER|RATE|storage"))
+                        error=code;
+                } catch(Exception | StackOverflowError | LinkageError ignored) {}
+                if(server && "AUTH".equals(error)) ended(generation);
+                busy.set(false);
+                send("window.onPlanSaved && onPlanSaved("+JSONObject.quote(error)+")");
             });
         }
         @JavascriptInterface public void sync(String raw) {
@@ -409,7 +457,7 @@ public final class MainActivity extends Activity {
                         error="NETWORK";
                         String body=FeedSource.fetch(cfg);
                         error="FORMAT";
-                        valid=Feed.check(body);
+                        valid=Feed.check(body,ha);
                         if(ha && !cfg.getString("account").equals(valid.opt("account"))) throw new IOException("AUTH");
                     }
                     if(fresh!=null) {

@@ -291,7 +291,10 @@ final class FeedSource {
             require(path != null && path.length() <= 96);
             byte[] payload = null;
             if ("POST".equals(method)) {
-                if (path.equals("/v1/feedback")) {
+                if (path.equals("/v1/preferences")) {
+                    require(config.opt("account") instanceof String && !config.optString("account").isEmpty());
+                    require(body != null && body.length()==1 && Feed.settings(body.optJSONObject("settings"),true));
+                } else if (path.equals("/v1/feedback")) {
                     require(config.opt("account") instanceof String && !config.optString("account").isEmpty());
                     validateFeedback(body, false);
                 } else {
@@ -308,7 +311,9 @@ final class FeedSource {
             } else {
                 require(body == null);
                 if ("GET".equals(method)) {
-                    if (path.matches("/v1/events\\?after=[0-9]{1,19}")) {
+                    if (path.equals("/v1/preferences")) {
+                        require(config.opt("account") instanceof String && !config.optString("account").isEmpty());
+                    } else if (path.matches("/v1/events\\?after=[0-9]{1,19}")) {
                         // Only nonnegative signed 64-bit cursors are valid database IDs.
                         Long.parseLong(path.substring(path.indexOf('=') + 1));
                     } else {
@@ -411,6 +416,8 @@ final class FeedSource {
                 throw new Failure("RATE");
             if (code == 403 && "/v1/feedback".equals(url.getPath())) throw new Failure("ACCOUNT");
             if (code == 401 || code == 403) throw new Failure("AUTH");
+            if ((code == 400 || code == 409 || code == 422) && "/v1/preferences".equals(url.getPath()))
+                throw new Failure("CONFIG");
             if ("/v1/feedback".equals(url.getPath())) {
                 if (code == 409) throw new Failure("CONFLICT");
                 if (code == 400) throw new Failure("CONFIG");

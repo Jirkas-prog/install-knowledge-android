@@ -31,7 +31,7 @@ final class Library {
             int i=stored.indexOf('\n');
             JSONObject data=new JSONObject(stored.substring(0,i));
             String body=stored.substring(i+1);
-            Feed.check(body);
+            Feed.check(body,"ha".equals(data.optString("type")));
             metadata=data; cache=body;
         } catch(FileNotFoundException ignored) {
         } catch(Exception | StackOverflowError e) { damaged=true; }

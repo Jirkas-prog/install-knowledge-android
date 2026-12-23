@@ -2,9 +2,17 @@
 
 Read short, sourced articles on Android, flag what was new or useful, and test what you remember. The offline starter collection includes 33 Czech cards across 18 subjects, including 8 on advanced radio frequency engineering. Switch the interface between English and Czech in **Settings**. Articles stay in their original language.
 
-[Download the Android 0.9.0 APK](https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.9.0/Install-Knowledge-the-APP-Android-0.9.0.apk) · [Release notes](https://github.com/Jirkas-prog/install-knowledge-android/releases/tag/v0.9.0) · [Home Assistant companion 1.9.0](https://github.com/Jirkas-prog/home-assistant-addons/tree/main/install_knowledge)
+[Download the Android 0.10.0 APK](https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.10.0/Install-Knowledge-the-APP-Android-0.10.0.apk) · [Release notes](https://github.com/Jirkas-prog/install-knowledge-android/releases/tag/v0.10.0) · [Home Assistant companion 1.10.0](https://github.com/Jirkas-prog/home-assistant-addons/tree/main/install_knowledge)
 
 ![Install Knowledge on Android with reading recommendations and the Feed tab](store/install-knowledge-android/preview.jpg)
+
+## Feed and learning
+
+In **Settings → Feed and learning**, assign each available folder to **Fun**, **Study** or **Skip**. Enable study and choose 1–50 regular posts before each lesson. For example, 3 gives three articles, one question, then three more articles. A study-only selection works on its own. If the study deck runs out, regular reading continues. Unused lessons remain accessible in the library. On study cards, reveal the answer when ready and grade it yourself.
+
+Choose **Unlimited** or a maximum of 1–100 visits per card. This is a cumulative limit. Opening a card manually also counts, browsing a shelf does not. Raising 1 to 2 lets a once-opened card return. Favorites can be exempt. The limit controls spontaneous recommendations, so you can still find the card yourself. With measurement off the server cannot count unsent visits. The phone can apply its own local history.
+
+With Home Assistant as the source, the server prepares a separate order for each account at a configurable local time (03:00 by default). Changing settings or asking Studio to recalculate takes effect immediately. Refresh the phone to get the latest choices. Time zone, next run and the last calculation belong to that reader’s server profile. The initial counter uses only visits still present during the upgrade. Totals and the last favorite choice survive expiry of individual events. Clearing server history clears them and invalidates the learned order.
 
 ## Read in a web browser
 
@@ -18,11 +26,11 @@ Read short, sourced articles on Android, flag what was new or useful, and test w
 
 ## Install or update
 
-1. Use an Android 8.0 or newer phone or tablet with an up-to-date Android System WebView. Use the signed universal `Install-Knowledge-the-APP-Android-0.9.0.apk` file.
+1. Use an Android 8.0 or newer phone or tablet with an up-to-date Android System WebView. Use the signed universal `Install-Knowledge-the-APP-Android-0.10.0.apk` file.
 2. Open the APK and confirm installation in Android. If Android asks, allow installs for the app opening this file. You can revoke that permission afterwards.
 3. Start reading offline without an account. For updates, install the new APK over the existing app. Android requires the same package (`cz.jirkas.installknowledge`) and signing identity to preserve your data.
 
-**Upgrading to app version 0.9.0** (`versionCode` 12) requires companion 1.9.0 for Home Assistant sign-in. Before updating either component, sync pending activity and send any drafts you want to keep. The phone drops the old Home Assistant connection, its downloaded articles, unsent events and draft. Ask the administrator to set a password on your existing reader in Studio, then sign in again. Keep the existing account to retain its server history. The starter collection, GitHub and Samba still work without Home Assistant.
+**Android 0.10.0** (`versionCode` 13) adds per-reader settings with Home Assistant 1.10.0. Back up the companion first. Your existing 1.9.0 reader name and password still work.
 
 ## Try a short session offline
 

@@ -35,10 +35,42 @@ public final class FeedSourceTest {
         }
     }
 
+    private static JSONObject plan() throws Exception {
+        return new JSONObject().put("learning",true).put("interval",3).put("limit",2)
+                .put("time","08:15").put("keepFavorites",false)
+                .put("roles",new JSONObject().put("rf","study").put("svet","fun").put("hidden","off"));
+    }
+    private static void plans(JSONObject sample) throws Exception {
+        JSONObject p=plan();
+        check(Feed.settings(p,true));
+        for(Object[] bad:new Object[][]{{"learning",0},{"keepFavorites","true"},{"limit",-1},
+                {"limit",101},{"interval",0},{"interval",51},{"interval",1.25},{"time","3:00"},
+                {"time","24:00"},{"time","05:60"},{"roles",new JSONObject().put("rf","invalid")},
+                {"roles",new JSONObject().put("x/y","study")},{"extra","unknown"}})
+            check(!Feed.settings(plan().put((String)bad[0],bad[1]),true));
+        check(Feed.settings(plan().put("roles",new JSONObject().put("t:Český jazyk","off")),false));
+        JSONObject card=new JSONObject(sample.toString()).put("type","study").put("sources",new JSONArray());
+        JSONObject prefs=new JSONObject().put("settings",p).put("order",new JSONArray()).put("folders",new JSONArray())
+                .put("counts",new JSONObject());
+        JSONObject feed=new JSONObject().put("version",1).put("articles",new JSONArray()).put("personalization",prefs);
+        Feed.check(feed.toString(),true);
+        feed.getJSONArray("articles").put(card);
+        Feed.check(feed.toString(),true);
+        prefs.getJSONArray("order").put(card.getString("id"));
+        Feed.check(feed.toString(),true);
+        prefs.getJSONArray("order").put(card.getString("id"));
+        try {Feed.check(feed.toString(),true);throw new AssertionError("Duplicate plan ID");}
+        catch(IllegalArgumentException expected) {}
+        prefs.put("order",new JSONArray().put("inaccessible"));
+        try {Feed.check(feed.toString(),true);throw new AssertionError("Unknown plan ID");}
+        catch(IllegalArgumentException expected) {}
+    }
+
     private static void learning(String filename) throws Exception {
         String raw = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(filename)), StandardCharsets.UTF_8);
         JSONObject root = Feed.check(raw);
         JSONObject first = root.getJSONArray("articles").getJSONObject(0);
+        plans(first);
         JSONObject study = first.getJSONObject("learning");
         check(study.getInt("level") == 3 && study.getJSONArray("aliases").length() > 0);
         first.remove("learning");
@@ -220,6 +252,17 @@ public final class FeedSourceTest {
             }
             check(FeedSource.analytics(c, clientKey, "DELETE", events, null).getBoolean("ok"));
             check(received.get().equals("DELETE " + events + " "));
+            String preferences="/v1/preferences";
+            JSONObject config=new JSONObject(c.toString()).put("account","reader");
+            JSONObject body=new JSONObject().put("settings",plan());
+            fails("CONFIG",()->FeedSource.analytics(config,clientKey,"POST",preferences,batch));
+            fails("CONFIG",()->FeedSource.analytics(config,clientKey,"POST",preferences,
+                    new JSONObject().put("settings",plan().put("interval",0))));
+            response.set(body.toString());
+            check(FeedSource.analytics(config,clientKey,"POST",preferences,body).getJSONObject("settings").getInt("limit")==2);
+            check(received.get().equals("POST " + preferences + " " + body));
+            check(FeedSource.analytics(config,clientKey,"GET",preferences,null).getJSONObject("settings").getBoolean("learning"));
+            response.set("{\"ok\":true}");
             fails("AUTH", () -> FeedSource.analytics(c, "0".repeat(64), "GET", summary, null));
             int feedsBeforeRedirect = hits.get(), analyticsBeforeRedirect = analyticsHits.get();
             status.set(307);
