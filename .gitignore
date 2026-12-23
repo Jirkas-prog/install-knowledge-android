@@ -1,0 +1,13 @@
+local/
+build/
+dist/
+*.log
+*.p12
+*.keystore
+*.jks
+*.apk
+*.idsig
+*.env
+**/__pycache__/
+android/lib/*.jar
+android/tools/*.jar

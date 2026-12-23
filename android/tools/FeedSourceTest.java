@@ -1,0 +1,205 @@
+package cz.jirkas.installknowledge;
+
+import com.sun.net.httpserver.HttpsConfigurator;
+import com.sun.net.httpserver.HttpsServer;
+import java.io.ByteArrayInputStream;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
+import java.security.MessageDigest;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import javax.net.ssl.KeyManagerFactory;
+import javax.net.ssl.SSLContext;
+import jcifs.DialectVersion;
+import jcifs.config.PropertyConfiguration;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** Host-JVM tests. No external accounts, tokens, data, or network endpoints needed. */
+public final class FeedSourceTest {
+    private static void check(boolean ok) {
+        if (!ok) throw new AssertionError();
+    }
+
+    interface Task { void run() throws Exception; }
+
+    private static void fails(String code, Task action) throws Exception {
+        try {
+            action.run();
+            throw new AssertionError("Expected " + code);
+        } catch (IOException e) {
+            if (!code.equals(e.getMessage())) throw new AssertionError(e);
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        JSONObject github = new JSONObject().put("type", "github").put("repo", "owner/project");
+        check(FeedSource.githubUrl(github).toString().equals("https://api.github.com/repos/owner/project/contents/feed.json"));
+        github.put("path", "/A B/články/").put("ref", "mobile/day-1");
+        check(FeedSource.githubUrl(github).toString().endsWith("/A%20B/%C4%8Dl%C3%A1nky/feed.json?ref=mobile%2Fday-1"));
+        for (String invalid : new String[] {"a/../b", "a\\b", "a//b", "./a", "foo\nmore"}) {
+            fails("CONFIG", () -> FeedSource.fetch(github.put("path", invalid)));
+        }
+        fails("CONFIG", () -> FeedSource.fetch(github.put("path", "").put("repo", "evil@example.com/foo")));
+        fails("CONFIG", () -> FeedSource.fetch(github.put("repo", "owner/project").put("secret", "a\r\nb")));
+
+        JSONObject smb = new JSONObject().put("type", "smb").put("user", "u").put("secret", "local-test")
+                .put("host", "nas.local").put("share", "Knihy").put("path", "Čtení na víkend");
+        check(FeedSource.smbUrl(smb).equals("smb://nas.local/Knihy/Čtení na víkend/feed.json"));
+        for (String invalid : new String[] {"..", "dir#foo", "a?address=other", "x:y", "path\\sub", "%2e%2e"}) {
+            fails("CONFIG", () -> FeedSource.fetch(smb.put("path", invalid)));
+        }
+        fails("CONFIG", () -> FeedSource.fetch(smb.put("path","").put("host","nas@other")));
+        PropertyConfiguration props = FeedSource.smbSettings();
+        check(props.isSigningEnforced() && props.isDfsDisabled() && !props.isAllowGuestFallback());
+        check(props.getMinimumVersion() == DialectVersion.SMB202 && props.getMaximumVersion() == DialectVersion.SMB302);
+        check(props.getConnTimeout() > 0 && props.getResponseTimeout() > 0 && props.isUseSMB2OnlyNegotiation());
+
+        byte[] valid = "\uFEFFčtení".getBytes(StandardCharsets.UTF_8);
+        check("čtení".equals(FeedSource.read(new ByteArrayInputStream(valid))));
+        fails("UTF8", () -> FeedSource.read(new ByteArrayInputStream(new byte[] {(byte)0x80})));
+        fails("LIMIT", () -> FeedSource.read(new ByteArrayInputStream(new byte[FeedSource.MAX_BYTES + 1])));
+        check(FeedSource.read(new ByteArrayInputStream(new byte[FeedSource.MAX_BYTES])).length() == FeedSource.MAX_BYTES);
+        testTls(args[0]);
+        System.out.println("OK: config, GitHub URLs, SMB options, UTF-8/limits, HTTPS auth, certificate, errors, redirects and analytics");
+    }
+
+    private static void testTls(String keystore) throws Exception {
+        char[] pass = "test-only".toCharArray();
+        KeyStore keys = KeyStore.getInstance("PKCS12");
+        try (FileInputStream in = new FileInputStream(keystore)) {
+            keys.load(in, pass);
+        }
+        KeyManagerFactory managers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+        managers.init(keys, pass);
+        SSLContext ssl = SSLContext.getInstance("TLS");
+        ssl.init(managers.getKeyManagers(), null, null);
+        StringBuilder pin = new StringBuilder();
+        for (byte b : MessageDigest.getInstance("SHA-256").digest(keys.getCertificate("fixture").getEncoded()))
+            pin.append(String.format("%02x", b & 0xff));
+        String token = "localOnly0123456789_test_fixture_";
+        AtomicInteger hits = new AtomicInteger();
+        AtomicInteger status = new AtomicInteger(200);
+        HttpsServer server = HttpsServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.setHttpsConfigurator(new HttpsConfigurator(ssl));
+        server.createContext("/v1/feed", exchange -> {
+            hits.incrementAndGet();
+            check(exchange.getRequestHeaders().getFirst("X-Install-Key") == null);
+            byte[] data = "{\"version\":1}".getBytes(StandardCharsets.UTF_8);
+            int code = ("Bearer " + token).equals(exchange.getRequestHeaders().getFirst("Authorization")) ? status.get() : 401;
+            if (code == 302) exchange.getResponseHeaders().set("Location", "/v1/feed?no_redirect");
+            exchange.sendResponseHeaders(code, data.length);
+            exchange.getResponseBody().write(data);
+            exchange.close();
+        });
+        String clientKey = "deaf0123".repeat(8);
+        AtomicInteger analyticsHits = new AtomicInteger();
+        AtomicReference<String> received = new AtomicReference<>();
+        AtomicReference<String> response = new AtomicReference<>("{\"ok\":true}");
+        server.createContext("/v1/", exchange -> {
+            analyticsHits.incrementAndGet();
+            String method = exchange.getRequestMethod();
+            byte[] request = exchange.getRequestBody().readAllBytes();
+            String media = exchange.getRequestHeaders().getFirst("Content-Type");
+            received.set(method + " " + exchange.getRequestURI() + " " + new String(request, StandardCharsets.UTF_8));
+            int code = status.get();
+            if (!("Bearer " + token).equals(exchange.getRequestHeaders().getFirst("Authorization"))
+                    || !clientKey.equals(exchange.getRequestHeaders().getFirst("X-Install-Key"))) code = 401;
+            if (method.equals("POST") && !"application/json; charset=utf-8".equals(media)) code = 415;
+            if (code == 307) exchange.getResponseHeaders().set("Location", "/v1/feed");
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            byte[] data = response.get().getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(code, data.length);
+            try (java.io.OutputStream out = exchange.getResponseBody()) {
+                if (data.length <= FeedSource.MAX_BYTES) out.write(data);
+            } catch (IOException ignored) {
+                // Deliberately rejected large response or non-200 response.
+            } finally { exchange.close(); }
+        });
+        server.start();
+        try {
+            String origin = "https://127.0.0.1:" + server.getAddress().getPort();
+            JSONObject c = new JSONObject().put("type", "ha").put("secret", token);
+            for (String invalid : new String[] {"http://nas", "https://user@nas", "https://nas/p", "https://nas?q=1", "https://nas#f"})
+                fails("CONFIG", () -> FeedSource.fetch(c.put("host", invalid)));
+            c.put("host", origin + "/");
+            fails("TLS", () -> FeedSource.fetch(c));
+            fails("CONFIG", () -> FeedSource.fetch(c.put("pin", "abc")));
+            fails("TLS", () -> FeedSource.fetch(c.put("pin", String.format("%064d", 0))));
+            check(hits.get() == 0);
+            check(FeedSource.fetch(c.put("pin", pin.toString())).equals("{\"version\":1}"));
+            check(hits.get() == 1);
+            fails("AUTH", () -> FeedSource.fetch(c.put("secret", token + "typo")));
+            c.put("secret", token);
+            status.set(302);
+            fails("SERVER", () -> FeedSource.fetch(c));
+            check(hits.get() == 3);
+            status.set(503);
+            fails("MISSING", () -> FeedSource.fetch(c));
+            status.set(429);
+            fails("RATE", () -> FeedSource.fetch(c));
+            status.set(200);
+            JSONObject ping = new JSONObject().put("events", new JSONArray());
+            JSONObject batch = new JSONObject().put("events", new JSONArray().put(new JSONObject().put("topic", "Příroda")));
+            String events = "/v1/events", summary = "/v1/summary?scope=bundled";
+            for (String invalid : new String[] {"https://example.org/v1/events", "//example.org", "/v1/events/",
+                    "/v1/events?after=-1", "/v1/events?after=9223372036854775808", "/v1/events?after=0#x",
+                    "/v1/events?after=0&other=1", "/v1/summary?scope=BUNDLED", "/v1/summary?scope=../",
+                    "/v1/summary?scope=bundled\n", "/v1/feed", "/v1/events", "/v1/events%3Fafter=1"}) {
+                fails("CONFIG", () -> FeedSource.analytics(c, clientKey, "GET", invalid, null));
+            }
+            for (String invalid : new String[] {"", "ABCDEF01".repeat(8), clientKey + "\n", clientKey.substring(1)})
+                fails("CONFIG", () -> FeedSource.analytics(c, invalid, "POST", events, ping));
+            for (String badType : new String[] {"github", "smb", ""})
+                fails("CONFIG", () -> FeedSource.analytics(c.put("type", badType), clientKey, "POST", events, ping));
+            c.put("type", "ha");
+            fails("CONFIG", () -> FeedSource.analytics(c.put("host", origin + "/x"), clientKey, "POST", events, ping));
+            c.put("host", origin);
+            fails("CONFIG", () -> FeedSource.analytics(c, clientKey, "PUT", events, batch));
+            fails("CONFIG", () -> FeedSource.analytics(c, clientKey, "POST", summary, batch));
+            fails("CONFIG", () -> FeedSource.analytics(c, clientKey, "POST", events, null));
+            fails("CONFIG", () -> FeedSource.analytics(c, clientKey, "POST", events, new JSONObject().put("extra", "text")));
+            fails("CONFIG", () -> FeedSource.analytics(c, clientKey, "DELETE", events, ping));
+            fails("CONFIG", () -> FeedSource.analytics(c, clientKey, "GET", summary, batch));
+            JSONArray tooMany = new JSONArray();
+            for (int i = 0; i < 101; i++) tooMany.put(new JSONObject());
+            fails("LIMIT", () -> FeedSource.analytics(c, clientKey, "POST", events, new JSONObject().put("events", tooMany)));
+            JSONObject tooBig = new JSONObject().put("events", new JSONArray().put(new JSONObject().put("value", "é".repeat(131072))));
+            fails("LIMIT", () -> FeedSource.analytics(c, clientKey, "POST", events, tooBig));
+            fails("TLS", () -> FeedSource.analytics(c.put("pin", "0".repeat(64)), clientKey, "POST", events, batch));
+            check(analyticsHits.get() == 0);
+            c.put("pin", pin.toString());
+            check(FeedSource.analytics(c, clientKey, "POST", events, ping).getBoolean("ok"));
+            check(received.get().equals("POST " + events + " " + ping));
+            check(FeedSource.analytics(c, clientKey, "POST", events, batch).getBoolean("ok"));
+            check(received.get().equals("POST " + events + " " + batch));
+            for (String valid : new String[] {summary, "/v1/summary?scope=account", "/v1/summary?scope=" + "a".repeat(64), events + "?after=0", events + "?after=9999999999"}) {
+                check(FeedSource.analytics(c, clientKey, "GET", valid, null).getBoolean("ok"));
+                check(received.get().equals("GET " + valid + " "));
+            }
+            check(FeedSource.analytics(c, clientKey, "DELETE", events, null).getBoolean("ok"));
+            check(received.get().equals("DELETE " + events + " "));
+            fails("AUTH", () -> FeedSource.analytics(c, "0".repeat(64), "GET", summary, null));
+            int feedsBeforeRedirect = hits.get(), analyticsBeforeRedirect = analyticsHits.get();
+            status.set(307);
+            fails("SERVER", () -> FeedSource.analytics(c, clientKey, "POST", events, batch));
+            check(hits.get() == feedsBeforeRedirect && analyticsHits.get() == analyticsBeforeRedirect + 1);
+            status.set(413);
+            fails("LIMIT", () -> FeedSource.analytics(c, clientKey, "POST", events, batch));
+            status.set(200);
+            response.set("{}");
+            check(FeedSource.analytics(c, clientKey, "GET", summary, null).length() == 0);
+            for (String invalid : new String[]{"[]", "service error", "{\"ok\":true} trailing", "{\"a\":1}\u0000more"}) {
+                response.set(invalid);
+                fails("SERVER", () -> FeedSource.analytics(c, clientKey, "GET", summary, null));
+            }
+            response.set("x".repeat(FeedSource.MAX_BYTES + 1));
+            fails("LIMIT", () -> FeedSource.analytics(c, clientKey, "GET", summary, null));
+        } finally {
+            server.stop(0);
+        }
+    }
+}
