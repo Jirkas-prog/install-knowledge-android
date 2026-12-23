@@ -18,6 +18,11 @@ async function main(){
      const cfg=window.mock={lang:'cs',auto:true,custom:false,metrics:false,foreground:true,paired:false,
        pending:0,account:'',analyticsHost:'',legacy:4,lastSent:0,analyticsError:''};
      window.events=[];window.saved={};window.pulls=0;window.summaryData={};window.requests=[];
+     const learning={level:3,skill:'calculate',concepts:['Vychylování svazku','<svg onload=alert(1)>'],
+       prerequisites:['Goniometrické funkce'],aliases:['TTD-QA','x'.repeat(48)]};
+     const recommendation={reason:'interest',label:'<img src=x onerror=alert(1)>'};
+     Object.assign(feed.articles[0],{learning,recommendation});
+     delete feed.articles[1].learning;delete feed.articles[1].recommendation;
      const server={version:1,account:'student',articles:[{...feed.articles[0],folder:'mikrovlny',tags:['Fázování','<test>']},feed.articles[3]]};
      const done=(code='')=>setTimeout(()=>onStats(code),25);
      window.Reader={
@@ -59,18 +64,33 @@ async function main(){
    const click=k=>button(k).click();
    await page.locator('#card h1').waitFor();
    assert.equal(await page.locator('#card h1').innerText(),feed.articles[0].title);
-   const overflows=()=>page.evaluate(()=>Array.from(document.querySelectorAll('#head, #main, #card, #rail, #sheetBody, .story, nav, .entry, .pad')).filter(x=>x.scrollWidth>x.clientWidth+2).map(x=>x.id||x.className));
+   const overflows=()=>page.evaluate(()=>Array.from(document.querySelectorAll('#head, #main, #card, #rail, #sheetBody, .story, nav, .entry, .pad, .learning, .learning summary, .learning dd, .reason')).filter(x=>x.scrollWidth>x.clientWidth+2).map(x=>x.id||x.className));
    assert.deepEqual(await overflows(),[]);
    for(const v of ['heart','kp','kn','np','nn']){
      await click('react:'+v);assert.equal(await button('react:'+v).getAttribute('aria-pressed'),'true');
    }
    assert.equal(await page.locator('.pair .selected').count(),1);
    await click('react:nn');assert.equal(await page.locator('.pair .selected').count(),0);
-   await click('detail');await click('answer');await click('grade:yes');
+   await click('detail');
+   assert.equal(await page.locator('.reason').count(),0,'Untrusted local feeds cannot present server recommendations');
+   assert.equal(await page.locator('.learning[open]').count(),0);
+   assert.match(await page.locator('.learning summary').innerText(),/Úroveň 3/);
+   assert.match(await page.locator('.learning summary').innerText(),/Výpočet/);
+   await page.locator('.learning summary').click();
+   assert.equal(await page.locator('.learning[open] dd').count(),3);
+   assert.match(await page.locator('.learning dl').innerText(),/Goniometrické funkce/);
+   assert.match(await page.locator('.learning dl').innerText(),/<svg onload/);
+   assert.equal(await page.locator('.learning dl svg').count(),0);
+   assert.deepEqual(await overflows(),[]);
+   await page.locator('.learning summary').click();
+   await click('answer');await click('grade:yes');
    assert.equal(await page.evaluate(()=>Object.values(saved)[0].level),1);
    await click('link:0');assert.ok(await page.evaluate(()=>opened.startsWith('https://')));
    await click('close');
-   await click('next');await click('prev');
+   await click('next');await click('detail');
+   assert.equal(await page.locator('.learning, .reason').count(),0,'Legacy articles work with no metadata');
+   assert.equal(await page.locator('.question').count(),1);
+   await click('close');await click('prev');
    await click('topics');await click('topic:1');
    assert.equal(await page.evaluate(()=>deck.length),8);
    await click('page:library');await click('filter:saved');assert.equal(await page.locator('.entry').count(),1);
@@ -78,10 +98,16 @@ async function main(){
    assert.equal(await page.locator('.entry').count(),feed.articles.length);
    await click('page:home');assert.equal(await page.evaluate(()=>topic),'RF');
    await click('page:library');
-   await click('filter:allCards');await page.locator('#q').fill('paprsek');
+   await click('filter:allCards');
+   for(const term of ['vychylovani svazku','goniometricke funkce','ttd-qa']){
+     await page.locator('#q').fill(term);
+     assert.equal(await page.locator('.entry b').first().textContent(),feed.articles[0].title);
+   }
+   await page.locator('#q').fill('paprsek');
    assert.ok(await page.locator('.entry').count()>=1);
    await click('open:0');await click('page:settings');await click('lang:en');
    assert.equal(await page.locator('h1').innerText(),'Settings');
+   assert.match(await page.locator('.version').textContent(),/0\.3\.0/);
    await click('connect');
    for(const type of ['smb','ha','github']){
      await click('type:'+type);assert.deepEqual(await overflows(),[]);
@@ -144,6 +170,11 @@ async function main(){
      }
      await click('open:0');await click('detail');
      assert.match(await page.locator('.labels').textContent(),/<test>/);
+     assert.match(await page.locator('.learning summary').innerText(),/Level 3/);
+     assert.match(await page.locator('.learning summary').innerText(),/Calculation/);
+     assert.match(await page.locator('.reason').innerText(),/similar to cards/);
+     assert.match(await page.locator('.reason bdi').textContent(),/<img src=/);
+     assert.equal(await page.locator('.reason img, .labels test').count(),0);
      await click('close');await click('page:settings');await click('connect');
      await haFields('denied');
      await page.waitForFunction(()=>document.querySelector('#failure').textContent.includes('denied'));
@@ -177,6 +208,39 @@ async function main(){
      assert.equal(await page.evaluate(()=>pos),1);
      assert.ok(await page.evaluate(()=>events.some(e=>e.kind==='hold'&&e.tag==='next'&&e.held>=350)));
    }
+   // Render every metadata variant at each screen size. No requests leave the local mock.
+   for(const locale of ['cs','en']){
+     const insights=await page.evaluate(locale=>{
+       lang=locale;cfg.custom=true;cfg.type='ha';
+       const a=current(),out=[];
+       for(const [i,reason] of ['mix','discover','interest','advance','practice','review'].entries()){
+         a.learning={level:i%3+1,skill:['interpret','calculate','diagnose','compare','explain','design'][i],
+           concepts:['a'.repeat(48)],prerequisites:[],aliases:['A<&B']};
+         a.recommendation={reason,label:i%2?'w'.repeat(64):''};detail();
+         const sheet=document.querySelector('#sheetBody');
+         sheet.querySelector('summary').click();
+         const text=sheet.querySelector('.reason').innerText;
+         out.push([text, sheet.querySelector('summary').innerText,sheet.scrollWidth<=sheet.clientWidth+2,
+           sheet.querySelectorAll('dd').length,sheet.querySelectorAll('.reason bdi').length]);
+         hide();
+       }
+       return out;
+     },locale);
+     assert.equal(new Set(insights.map(x=>x[0])).size,6);
+     for(const [i,[reason,skill,fits,groups,labels]] of insights.entries()){
+       assert.doesNotMatch(reason+skill,/reason_|skill_|undefined/);
+       assert.match(skill,new RegExp((locale==='cs'?'Úroveň':'Level')+' '+(i%3+1)));
+       assert.equal(fits,true);assert.equal(groups,2);assert.equal(labels,i%2);
+     }
+   }
+   assert.equal(await page.evaluate(()=>{
+     const invalid=[null,[],{level:'3',skill:'design',concepts:['ok']},{level:4,skill:'compare',concepts:['ok']},
+        {level:1,skill:'constructor',concepts:['ok']},{level:1,skill:'explain',concepts:['a'.repeat(49),null,{}]}];
+     const bad=invalid.every(learning=>learningOf({learning})===null);
+     const reasons=['constructor','__proto__',null,[],{valueOf:'mix'},'<svg>'].every(reason=>recommendation({recommendation:{reason,label:'x'}})==='');
+     const skipped=![{a:1},null,'x'.repeat(65),'\u202Eexample'].some(label=>recommendation({recommendation:{reason:'review',label}}).includes('<bdi>'));
+     return bad&&reasons&&skipped;
+   }),true);
    console.log(width+'x'+height+' passed');await page.close();
  }
  assert.deepEqual(errors,[]);

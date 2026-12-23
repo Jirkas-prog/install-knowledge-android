@@ -5,6 +5,11 @@ import json
 import re
 import sys
 
+if __package__:
+    from .metadata import metadata
+else:
+    from metadata import metadata
+
 def unique(pairs):
     out = {}
     for key, value in pairs:
@@ -37,10 +42,10 @@ def validate(path):
         for k,n in dict(topic=64,title=200,summary=800,body=12000,question=600,answer=2000).items():
             field(card,k,n)
         topics.add(card["topic"])
-        tags = card.get("tags", [])
-        if not isinstance(tags,list) or len(tags)>12 or not all(isinstance(t,str) and
-                1 <= len(t.strip()) <= 48 and t.isprintable() for t in tags):
-            raise ValueError(f"{key}: expected up to twelve short plain-text tags")
+        try:
+            metadata(card)
+        except ValueError as exc:
+            raise ValueError(f"{key}: {exc}") from exc
         sources = card["sources"]
         if not isinstance(sources,list) or not 1 <= len(sources) <= 5:
             raise ValueError(f"{key}: expected one to five sources")

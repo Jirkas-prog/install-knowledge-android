@@ -2,7 +2,7 @@
 
 Read short, sourced articles on Android, flag what was new or useful, and test what you remember. The offline starter collection includes 24 Czech cards across 15 subjects, with eight on advanced radio frequency engineering. Switch the interface between English and Czech in **Settings**. Articles stay in their original language.
 
-[Download the Android 0.2.0 APK](https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.2.0/Install-Knowledge-the-APP-Android-0.2.0.apk) · [Release notes](https://github.com/Jirkas-prog/install-knowledge-android/releases/tag/v0.2.0) · [Home Assistant companion 1.1.0](https://github.com/Jirkas-prog/home-assistant-addons/tree/main/install_knowledge)
+[Download the Android 0.3.0 APK](https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.3.0/Install-Knowledge-the-APP-Android-0.3.0.apk) · [Release notes](https://github.com/Jirkas-prog/install-knowledge-android/releases/tag/v0.3.0) · [Home Assistant companion 1.2.0](https://github.com/Jirkas-prog/home-assistant-addons/tree/main/install_knowledge)
 
 ![Install Knowledge the APP on Android showing sample reading cards, the library and reading statistics](https://raw.githubusercontent.com/Jirkas-prog/install-knowledge-android/main/store/install-knowledge-android/preview.jpg)
 
@@ -11,6 +11,8 @@ Read short, sourced articles on Android, flag what was new or useful, and test w
 1. Use an Android 8.0 or newer phone or tablet with an up-to-date Android System WebView. Download the signed universal APK above.
 2. Open the APK and confirm installation in Android. If Android asks, allow installs for the app opening this file. You can revoke that permission afterwards.
 3. Start reading offline without an account. For updates, install the new APK over the existing app. Android requires the same package (`cz.jirkas.installknowledge`) and signing identity to preserve your data.
+
+**Upgrading from 0.2.0?** Android 0.3.0 (`versionCode` 3) uses the same package and reading history. Update the Home Assistant companion from 1.1.0 to 1.2.0 in place, keep your reader account and refresh your feed. Android 0.2.0 can read the new server order but cannot show its explanations or search the new study fields. Android 0.3.0 also reads older feeds. Missing fields are simply omitted.
 
 ## Read and review
 
@@ -22,6 +24,10 @@ Swipe up or left for the next card and down or right to go back. On tall cards, 
 | Lower red pair | This was new and useful | This was new and unhelpful |
 
 Tap the same thumb again to undo your rating. The heart saves an especially useful card independently of the rating.
+
+On cards with study information, expand **Level** beside the skill in the article detail. Level 1 needs no specialist knowledge, level 2 applies basic ideas or takes several steps, and level 3 assumes subject knowledge. The panel lists the key concepts, prerequisites and alternative names or abbreviations. The level describes the card. Your own review date is scheduled separately.
+
+In **Library**, try searching for a concept or an abbreviation such as `IM3`. Search covers the title, summary, body, topic, folder, tags and all three study lists. It ignores case and diacritics. The question and solution stay out of the search index.
 
 ## Connect a collection
 
@@ -41,11 +47,23 @@ Keep the starter collection and one downloaded feed. Choose **Settings → Conne
 
 The server checks access on each request and builds the feed and search results from permitted folders only, following [OWASP authorization guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html). Android searches the downloaded collection locally. Changed permissions take effect on refresh. A device that is offline can still read its existing copy. An authorization denial during refresh removes the saved Home Assistant feed.
 
-### How recommendations work
+### Why this card?
 
-The companion ranks the account feed on the server. It fits a small logistic regression model to the latest active thumbs and hearts on accessible cards, using topic, folder and tags. A refresh brings the updated order to Android. Previously visited cards move down, and the first 60 positions mix subjects. With no relevant history, the original order is preserved.
+Open a Home Assistant card to see **Why this card?** The companion sends one reason with each card. It may suggest a familiar subject, a next step, a prerequisite worth practising, a subject to explore, a previously viewed card or a general mix. The explanation describes the last refresh. Sync your activity and refresh the feed to see a new order.
 
-The model uses [content-based filtering](https://developers.google.com/machine-learning/recommendation/content-based/basics) and updates weights one example at a time, as in [stochastic gradient descent](https://developers.google.com/machine-learning/crash-course/linear-regression/hyperparameters), in a fixed order. Time spent and recall scores do not train it. No prediction accuracy has been established. For the starter, GitHub and NAS collections, **For me** applies simple local rules based on ratings, favourites and unread cards. Connecting analytics alone does not enable the server model for those collections.
+The server uses only the signed-in reader's retained activity on currently accessible Home Assistant cards. It separates interest from familiarity.
+
+| Feedback | Effect on the server |
+| --- | --- |
+| Green up (`kp`) | Useful, with some prior knowledge |
+| Green down (`kn`) | Familiar with no added value. Leaves interest in the subject intact |
+| Red up (`np`) | A stronger positive signal for new material |
+| Red down (`nn`) | A negative interest signal for new material |
+| Heart | The strongest positive interest signal. Takes precedence over a thumb for interest while active |
+
+A small [content-based model](https://developers.google.com/machine-learning/recommendation/content-based/basics) uses topics, folders, skills, concepts and tags. Logistic regression updates one example at a time in fixed order, following the [single-example gradient update](https://developers.google.com/machine-learning/crash-course/linear-regression/hyperparameters). A separate rule uses the **latest three self-assessed recall attempts per card**, newest first, in place of the thumb's familiarity signal. A missed question can bring forward a card covering a prerequisite. Reading time and touch duration have no effect on ranking. No recommendation accuracy or probability of mastery has been established.
+
+Unseen cards come first. The first 60 positions balance folders and reduce repetition, even without any reader history. Every fourth position favours less represented subjects when available. This [re-ranking step](https://developers.google.com/machine-learning/recommendation/dnn/re-ranking) can change the initial order. For the phone's starter, GitHub and NAS collections, **For me** still uses local rules based on ratings, favourites and unread cards. Connecting analytics alone does not apply the server model to those collections.
 
 ## Reading data and privacy
 
@@ -62,6 +80,25 @@ Connection secrets are protected with AES-GCM and an [Android Keystore](https://
 ## Write a feed
 
 Copy [content/feed.json](content/feed.json) and keep stable, unique article IDs. Use UTF-8 without a BOM, `version` 1, 1–1,000 articles and a maximum of 4 MiB. Each article needs `id`, `topic`, `title`, `summary`, `body`, `question`, `answer` and one to five `sources` with a title and HTTPS URL. Optional `tags` hold up to 12 short labels of 1–48 characters each. Use plain text. Check the structure with `python content/validate.py path/to/feed.json` and verify the factual claims and references separately.
+
+Keep the same ID and folder for corrections, improved wording and labels. A card has one question. Give it a new ID when replacing the learning objective or testing a substantially different question, so earlier attempts and review dates are associated with the right material.
+
+An optional `learning` object adds study information. Here is a fragment for an article on measuring stellar distances.
+
+```json
+{
+  "tags": ["astronomy", "measurement", "geometry"],
+  "learning": {
+    "level": 2,
+    "skill": "calculate",
+    "concepts": ["annual parallax", "distance in parsecs"],
+    "prerequisites": ["unit conversion"],
+    "aliases": ["stellar parallax", "pc", "mas"]
+  }
+}
+```
+
+If supplied, `learning` requires exactly these five fields. Choose an integer `level` from 1 to 3 and a `skill` from `interpret`, `calculate`, `diagnose`, `compare`, `explain` or `design`. Use 1–3 concepts, 0–3 prerequisites and 0–4 aliases. Use empty arrays for unused lists. Each label is printable text of 1–48 characters. Avoid duplicates in a list and keep concepts separate from their own prerequisites. Reuse the same term across cards when one teaches what another requires. Following the distinction between [preferred and alternative labels in the W3C SKOS Primer](https://www.w3.org/TR/skos-primer/), aliases support search only. The companion generates recommendation reasons.
 
 ## Build and test on Windows
 

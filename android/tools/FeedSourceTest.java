@@ -35,7 +35,34 @@ public final class FeedSourceTest {
         }
     }
 
+    private static void learning(String filename) throws Exception {
+        String raw = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(filename)), StandardCharsets.UTF_8);
+        JSONObject root = Feed.check(raw);
+        JSONObject first = root.getJSONArray("articles").getJSONObject(0);
+        JSONObject study = first.getJSONObject("learning");
+        check(study.getInt("level") == 3 && study.getJSONArray("aliases").length() > 0);
+        first.remove("learning");
+        Feed.check(root.toString());
+        first.put("learning", study);
+        for (String name : new String[] {"level", "skill", "concepts", "prerequisites", "aliases"}) {
+            Object value = study.get(name);
+            Object wrong = name.equals("level") ? Boolean.TRUE : name.equals("skill") ? "guess"
+                : name.equals("concepts") ? new JSONArray()
+                : name.equals("prerequisites") ? study.getJSONArray("concepts") : new JSONArray().put("VNA").put("vna");
+            study.put(name, wrong);
+            try {
+                Feed.check(root.toString());
+                throw new AssertionError("Invalid metadata accepted for " + name);
+            } catch (IllegalArgumentException | org.json.JSONException expected) {
+                study.put(name, value);
+            }
+        }
+        Feed.check(root.toString());
+        System.out.println("OK: learning data, invalid fields, duplicates and legacy feed");
+    }
+
     public static void main(String[] args) throws Exception {
+        learning(args[1]);
         JSONObject github = new JSONObject().put("type", "github").put("repo", "owner/project");
         check(FeedSource.githubUrl(github).toString().equals("https://api.github.com/repos/owner/project/contents/feed.json"));
         github.put("path", "/A B/články/").put("ref", "mobile/day-1");

@@ -9,7 +9,7 @@ JDK = Path(os.environ.get("JAVA_HOME", r"C:\Program Files (x86)\Android\openjdk\
 BT = SDK / "build-tools/34.0.0"
 PLATFORM = SDK / "platforms/android-34/android.jar"
 DIST, BUILD = ROOT / "dist", ROOT / "build"
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 APK = DIST / f"Install-Knowledge-the-APP-Android-{VERSION}.apk"
 
 def run(*cmd):
@@ -57,7 +57,7 @@ def sign(tmp):
     run(*signer,"verify","--verbose","--print-certs",tmp/"signed.apk")
     run(BT/"zipalign","-c","4",tmp/"signed.apk")
     info = subprocess.check_output([str(BT/"aapt"),"dump","badging",str(tmp/"signed.apk")]).decode("utf-8")
-    for expected in ["name='cz.jirkas.installknowledge'", "versionName='"+VERSION+"'","versionCode='2'","sdkVersion:'26'","launchable-activity: name='cz.jirkas.installknowledge.MainActivity'"]:
+    for expected in ["name='cz.jirkas.installknowledge'", "versionName='"+VERSION+"'","versionCode='3'","sdkVersion:'26'","launchable-activity: name='cz.jirkas.installknowledge.MainActivity'"]:
         if expected not in info: raise SystemExit("Manifest mismatch: "+expected)
     print(info.splitlines()[0])
     with zipfile.ZipFile(tmp/"signed.apk") as z:

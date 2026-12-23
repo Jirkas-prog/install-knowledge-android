@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cz.jirkas.installknowledge" android:versionCode="2" android:versionName="0.2.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cz.jirkas.installknowledge" android:versionCode="3" android:versionName="0.3.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.INTERNET" />
     <application android:label="Install Knowledge the APP" android:icon="@drawable/installknowledge" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@style/Reader" android:hardwareAccelerated="true">

@@ -26,6 +26,30 @@ final class Feed {
         require(!s.trim().isEmpty() && s.length() <= max && s.indexOf('\0') == -1);
         return s;
     }
+    private static HashSet<String> labels(JSONObject data, String field, int min, int max) throws JSONException {
+        JSONArray values = data.getJSONArray(field);
+        require(values.length() >= min && values.length() <= max);
+        HashSet<String> unique = new HashSet<>();
+        for (int i=0; i<values.length(); i++) {
+            Object value = values.get(i);
+            require(value instanceof String);
+            String text = ((String)value).trim();
+            require(!text.isEmpty() && text.codePointCount(0, text.length()) <= 48
+                && !text.matches("(?s).*[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}].*"));
+            String normalized = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFKC)
+                .toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+            require(unique.add(normalized));
+        }
+        return unique;
+    }
+    private static void learning(JSONObject data) throws JSONException {
+        Object level = data.get("level");
+        require(data.length() == 5 && level instanceof Integer && (int)level >= 1 && (int)level <= 3);
+        require(field(data,"skill",16).matches("interpret|calculate|diagnose|compare|explain|design"));
+        HashSet<String> concepts = labels(data,"concepts",1,3);
+        require(java.util.Collections.disjoint(concepts, labels(data,"prerequisites",0,3)));
+        labels(data,"aliases",0,4);
+    }
     static JSONObject check(String raw) throws JSONException {
         require(raw.getBytes(StandardCharsets.UTF_8).length <= LIMIT);
         JSONTokener tok = new JSONTokener(raw);
@@ -48,6 +72,7 @@ final class Feed {
                     require(tag instanceof String && !tag.toString().trim().isEmpty() && tag.toString().length()<=96);
                 }
             }
+            if (a.has("learning")) learning(a.getJSONObject("learning"));
             if (a.has("folder")) field(a,"folder",48);
             JSONArray sources = a.getJSONArray("sources");
             require(sources.length() >= 1 && sources.length() <= 5);

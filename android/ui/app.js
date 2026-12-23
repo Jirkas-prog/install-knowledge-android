@@ -210,11 +210,51 @@ function hide(resume=true){
  if(resume)start();
 }
 function goBack(){if(modal){hide();return true}if(page!=='home'){go('home');return true}return false}
+const skills=['interpret','calculate','diagnose','compare','explain','design'];
+const reasons=['mix','discover','interest','advance','practice','review'];
+function term(value,limit){
+ if(typeof value!=='string'||value.length>limit*2||/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(value))return '';
+ const clean=value.trim();
+ return [...clean].length<=limit?clean:'';
+}
+function terms(values,count,limit){
+ if(!Array.isArray(values)||values.length>count)return [];
+ return [...new Set(values.map(value=>term(value,limit)).filter(Boolean))];
+}
+function labels(a){
+ return [...new Set([term(a.folder,128),...terms(a.tags,24,64)].filter(Boolean))];
+}
+function learningOf(a){
+ const info=a.learning;
+ if(!info||typeof info!=='object'||Array.isArray(info)||![1,2,3].includes(info.level)||!skills.includes(info.skill))return null;
+ const concepts=terms(info.concepts,3,48),prerequisites=terms(info.prerequisites,3,48),aliases=terms(info.aliases,4,48);
+ if(!concepts.length)return null;
+ return {level:info.level,skill:info.skill,concepts,prerequisites,aliases};
+}
+function learningPanel(info){
+ if(!info)return '';
+ const parts=['concepts','prerequisites','aliases'].filter(k=>info[k].length).map(k=>
+   '<dt>'+t(k)+'</dt><dd>'+info[k].map(s=>'<bdi>'+esc(s)+'</bdi>').join(', ')+'</dd>');
+ return `<details class="learning"><summary><span>${t('level')} ${info.level}</span>
+   <strong>${t('skill_'+info.skill)}</strong>${icon('down',17)}</summary><dl>${parts.join('')}</dl></details>`;
+}
+function recommendation(a){
+ const r=a.recommendation;
+ if(!serverFeed()||!r||typeof r!=='object'||Array.isArray(r)||!reasons.includes(r.reason))return '';
+ const label=term(r.label,64);
+ return `<aside class="reason"><strong>${t('whyCard')}</strong> ${t('reason_'+r.reason)}${label?' <bdi>'+esc(label)+'</bdi>':''}</aside>`;
+}
+function searchText(a){
+ const info=learningOf(a);
+ const extra=info?[...info.concepts,...info.prerequisites,...info.aliases]:[];
+ return [a.title,a.summary,a.body,a.topic,...labels(a),...extra].join(' ');
+}
 function detail(){
  const a=current(); if(visit)visit.action=true;log('detail');
- const tags=[...(a.folder?[a.folder]:[]),...(Array.isArray(a.tags)?a.tags:[])];
+ const tags=labels(a),panel=learningPanel(learningOf(a));
  const meta=tags.length?'<div class="labels">'+tags.map(s=>'<span>'+esc(s)+'</span>').join('')+'</div>':'';
- show('detail',a.topic,`<h1>${prose(a.title)}</h1>${meta}<p class="lead">${prose(a.summary)}</p><p class="bodyText">${prose(a.body)}</p>
+ show('detail',a.topic,`<h1>${prose(a.title)}</h1>${panel||meta}${recommendation(a)}<p class="lead">${prose(a.summary)}</p>
+ <p class="bodyText">${prose(a.body)}</p>${panel?meta:''}
  ${question(a)}<h3>${t('sources')}</h3>${a.sources.map((s,i)=>btn('link:'+i,`<span>${esc(s.title)}<small>${esc(new URL(s.url).hostname)}</small></span>${icon('ext',19)}`,'sourceLink')).join('')}`);
 }
 function askRecall(){
@@ -239,7 +279,7 @@ function grade(yes){
 function match(a){
  const m=mark(a);
  return (!topic||a.topic===topic) && (mode==='allCards'||mode==='personal'||mode==='saved'&&m.heart||mode==='newCards'&&!m.seen||mode==='due'&&m.due&&m.due<=Date.now())
-  && (!query||norm([a.title,a.summary,a.body,a.topic,a.folder,...(Array.isArray(a.tags)?a.tags:[])].join(' ')).includes(norm(query)));
+  && (!query||norm(searchText(a)).includes(norm(query)));
 }
 function serverFeed(){return cfg.custom&&cfg.type==='ha'}
 function selection(){
@@ -377,7 +417,7 @@ function settings(){
  ${cfg.saved||cfg.damaged?btn('forget',t('remove'),'warning',busy?'disabled':''):''}</section>
  <h3>${t('analytics')}</h3>${accountPanel(true)}${legacyPanel()}
  <h3>${t('lang')}</h3><div class="seg">${['cs','en'].map(l=>btn('lang:'+l,l==='cs'?'Čeština':'English',lang===l?'chosen':'')).join('')}</div>
- <small class="version">Install Knowledge the APP · Android 0.2.0</small></div>`;
+ <small class="version">Install Knowledge the APP · Android 0.3.0</small></div>`;
 }
 function form(type,only=false){
  connectType=type;analyticsOnly=only;
