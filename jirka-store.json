@@ -5,18 +5,18 @@
       "id": "install-knowledge-android",
       "name": "Install Knowledge the APP",
       "category": "android",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "kind": "apk",
-      "description": "Čti ve Studiu, na Pracovním stole nebo v Doku. Vyhledávej v knihovně a otevři otázku přímo z karty. Podporuje GitHub, NAS a Home Assistant. Pro Android 8 a novější.",
+      "description": "Zapni svislý posuv přes Aa. Tahem nahoru otevřeš další kartu, dolů se vrátíš. Původní listování zůstává na výběr. Čti z GitHubu, NASu nebo Home Assistantu. Pro Android 8 a novější.",
       "repository": "https://github.com/Jirkas-prog/install-knowledge-android",
-      "url": "https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.5.0/Install-Knowledge-the-APP-Android-0.5.0.apk",
-      "sha256": "4c1c478452edc06dd99f08ae133e294ea4e416a904f3cede74fb8124567577a2",
+      "url": "https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.6.0/Install-Knowledge-the-APP-Android-0.6.0.apk",
+      "sha256": "31295aba8c267329e0746a9f6dd667815b6648949cc32e8ad772f6f0f1d33455",
       "packageName": "cz.jirkas.installknowledge",
-      "versionCode": 5,
+      "versionCode": 6,
       "iconUrl": "https://raw.githubusercontent.com/Jirkas-prog/install-knowledge-android/main/store/install-knowledge-android/icon.png",
       "screenshotUrl": "https://raw.githubusercontent.com/Jirkas-prog/install-knowledge-android/main/store/install-knowledge-android/preview.jpg",
       "nameEn": "Install Knowledge the APP",
-      "descriptionEn": "Choose Studio, Desk or Dock. Search the library and open a quiz directly from a card. Supports GitHub, a NAS and Home Assistant. Requires Android 8 or later."
+      "descriptionEn": "Choose Vertical feed under Aa. Swipe up for the next card or down to go back. Switch back to Cards at any time. Read from GitHub, a NAS or Home Assistant. Requires Android 8 or later."
     }
   ]
 }
