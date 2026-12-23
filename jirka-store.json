@@ -5,18 +5,18 @@
       "id": "install-knowledge-android",
       "name": "Install Knowledge the APP",
       "category": "android",
-      "version": "0.10.0",
+      "version": "0.10.1",
       "kind": "apk",
-      "description": "Přimíchej do čtení učební kartičky, vyber složky a nastav si, kolikrát se má každý příspěvek objevit. Pro Android 8 a novější.",
+      "description": "Otevři složky přímo z Feedu. Dej jim vlastní názvy a vyber, co chceš číst, procvičovat nebo vynechat. Pro Android 8 a novější.",
       "repository": "https://github.com/Jirkas-prog/install-knowledge-android",
-      "url": "https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.10.0/Install-Knowledge-the-APP-Android-0.10.0.apk",
-      "sha256": "1df1b9024fec96c605ab3c1d6a62ade2611f70a28a2d3296a0db3a83560d87c3",
+      "url": "https://github.com/Jirkas-prog/install-knowledge-android/releases/download/v0.10.1/Install-Knowledge-the-APP-Android-0.10.1.apk",
+      "sha256": "707c1e667b8c7b517ec11be0141ef82681f8342b72190e4a60f097e06b18d1b4",
       "packageName": "cz.jirkas.installknowledge",
-      "versionCode": 13,
+      "versionCode": 14,
       "iconUrl": "https://raw.githubusercontent.com/Jirkas-prog/install-knowledge-android/main/store/install-knowledge-android/icon.png",
       "screenshotUrl": "https://raw.githubusercontent.com/Jirkas-prog/install-knowledge-android/main/store/install-knowledge-android/preview.jpg",
       "nameEn": "Install Knowledge the APP",
-      "descriptionEn": "Mix study cards into your feed, choose folders and set how often a card can reappear. Requires Android 8 or later."
+      "descriptionEn": "Open folders from the Feed. Give them personal names and choose what to read, study or skip. Requires Android 8 or later."
     }
   ]
 }
